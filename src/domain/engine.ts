@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 
 import { getLandmark, LANDMARK_BY_ID } from '@/data/landmarks';
+import { deletePhotoFile } from '@/services/photos';
+import { autoGear } from '@/store/gear';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney, type JourneyProgress } from '@/store/journey';
@@ -238,7 +240,7 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
       }
       useJourney.getState().set({ journeys: { ...j.journeys, [l.id]: updated }, carryKm, conquered });
     }
-    const a: Activity = { ...n, id: n.id ?? uid(), credit, landmarkId: l?.id };
+    const a: Activity = { ...n, id: n.id ?? uid(), credit, landmarkId: l?.id, gearIds: n.gearIds ?? autoGear(n) };
     created.push(a);
     useActivities.getState().add(a);
   }
@@ -316,6 +318,7 @@ export function deleteActivity(id: string) {
   const a = useActivities.getState().items.find((x) => x.id === id);
   if (!a) return;
   useActivities.getState().remove(id);
+  a.photos?.forEach(deletePhotoFile);
   if (a.landmarkId) {
     const j = useJourney.getState();
     const jp = j.journeys[a.landmarkId];

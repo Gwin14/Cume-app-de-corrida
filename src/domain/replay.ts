@@ -222,3 +222,21 @@ export function followCamera(t: ReplayTrack, pos: { lat: number; lng: number }, 
     zoom: zoomFor(span, pos.lat, widthPt),
   };
 }
+
+/** Meters along the track at a moment of the activity (`t`, ms since start). */
+export function metersAtTime(track: ReplayTrack, t: number): number {
+  const pts = track.points;
+  if (pts.length < 2) return 0;
+  if (t <= pts[0].t) return 0;
+  let lo = 0;
+  let hi = pts.length - 1;
+  if (t >= pts[hi].t) return track.total;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (pts[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  const span = pts[hi].t - pts[lo].t;
+  const f = span > 0 ? (t - pts[lo].t) / span : 0;
+  return track.cum[lo] + (track.cum[hi] - track.cum[lo]) * f;
+}

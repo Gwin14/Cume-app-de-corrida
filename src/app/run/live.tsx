@@ -22,6 +22,7 @@ import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { DotGrid, Icon, Kicker, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
 import { dist, distLabel, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
+import { takeActivityPhoto } from '@/services/photos';
 import { tracker, useTracker } from '@/services/tracker';
 import { stopSpeaking } from '@/services/voice';
 import { useCurrentJourney } from '@/store/journey';
@@ -169,6 +170,22 @@ export default function LiveRun() {
   );
   const [view, setView] = useState<'stats' | 'map'>('stats');
   const [finishing, setFinishing] = useState(false);
+  const photoCount = useTracker((s) => s.photos.length);
+  const steps = useTracker((s) => s.steps);
+  const cadence = useTracker((s) => s.cadence);
+  const [snapping, setSnapping] = useState(false);
+  // the route keeps recording while the camera is open (background location)
+  const snap = useCallback(async () => {
+    setSnapping(true);
+    try {
+      const photo = await takeActivityPhoto(tracker.state.startedAt, tracker.state.lastLocation);
+      if (photo) tracker.addPhoto(photo);
+    } catch {
+      Alert.alert('Sem acesso à câmera', 'Permita o acesso à câmera nos Ajustes do iPhone para tirar fotos durante a atividade.');
+    } finally {
+      setSnapping(false);
+    }
+  }, []);
 
   const begin = useCallback(() => {
     const pending = tracker.pending;
@@ -315,6 +332,16 @@ export default function LiveRun() {
           <LiveStat label={`Ritmo ${paceUnit(units)}`} value={curPace} />
           <LiveStat label={type === 'stairs' ? 'Subida' : 'Elevação'} value={`${Math.round(elevGainM)}`} unit="m" />
         </View>
+        {steps > 0 && type !== 'stairs' ? (
+          <View style={{ flexDirection: 'row', gap: space.l, marginTop: space.m }}>
+            <Txt mono variant="footnote" style={{ color: WHITE60 }}>
+              CADÊNCIA <Txt mono variant="footnote" tone="white" weight="700">{cadence ?? '—'}</Txt> spm
+            </Txt>
+            <Txt mono variant="footnote" style={{ color: WHITE60 }}>
+              PASSOS <Txt mono variant="footnote" tone="white" weight="700">{steps.toLocaleString('pt-BR')}</Txt>
+            </Txt>
+          </View>
+        ) : null}
 
         {interval && mode.kind === 'intervals' ? (
           <View
@@ -421,7 +448,8 @@ export default function LiveRun() {
             </View>
           </Animated.View>
         ) : (
-          <View style={{ alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flex: 1 }} />
             <PressableScale
               onPress={() => tracker.pause()}
               haptic="medium"
@@ -431,6 +459,24 @@ export default function LiveRun() {
             >
               <Icon name="pause" size={32} color={c.onAccent} />
             </PressableScale>
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <PressableScale
+                onPress={snap}
+                haptic="light"
+                disabled={finishing || snapping}
+                accessibilityLabel={photoCount ? `Tirar foto, ${photoCount} até agora` : 'Tirar foto'}
+                style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', opacity: snapping ? 0.5 : 1 }}
+              >
+                <Icon name="camera" size={20} color="#FFFFFF" />
+                {photoCount ? (
+                  <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                    <Txt mono weight="700" style={{ color: c.onAccent, fontSize: 11 }}>
+                      {photoCount}
+                    </Txt>
+                  </View>
+                ) : null}
+              </PressableScale>
+            </View>
           </View>
         )}
       </View>

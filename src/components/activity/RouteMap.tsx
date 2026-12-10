@@ -27,7 +27,10 @@ export function RouteMap({
 }) {
   const c = useColors();
   const ref = useRef<MapView>(null);
-  const coords = useMemo(() => downsample(route, 600).map((p) => ({ latitude: p.lat, longitude: p.lng })), [route]);
+  // the live tracker grows `route` in place, so its length is part of the key
+  const count = route.length;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const coords = useMemo(() => downsample(route, 600).map((p) => ({ latitude: p.lat, longitude: p.lng })), [route, count]);
   const region = useMemo(() => (route.length > 1 ? regionFor(route) : current ? { latitude: current.lat, longitude: current.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 } : undefined), [route, current]);
 
   useEffect(() => {
@@ -35,14 +38,14 @@ export function RouteMap({
     ref.current?.animateCamera({ center: { latitude: current.lat, longitude: current.lng }, zoom: 16 }, { duration: 600 });
   }, [live, current]);
 
-  if (!region) return <View style={[{ backgroundColor: c.tertiaryFill }, style]} />;
+  if (!region) return <View style={[{ flex: 1, backgroundColor: c.tertiaryFill }, style]} />;
   const start = coords[0];
   const end = coords[coords.length - 1];
   return (
     <MapView
       ref={ref}
       provider={PROVIDER_DEFAULT}
-      style={style}
+      style={[{ flex: 1 }, style]}
       initialRegion={region}
       userInterfaceStyle={dark ? 'dark' : c.scheme}
       showsPointsOfInterests={false}

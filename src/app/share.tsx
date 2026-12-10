@@ -24,6 +24,7 @@ import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
+import { screenRecorder } from '@/services/screenRecorder';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
@@ -274,15 +275,17 @@ export default function ShareScreen() {
     }
   };
 
+  // only the sticker needs transparency; a photo-like card as PNG weighs tens of MB
+  const transparent = template === 'sticker';
   const capture = () =>
-    captureRef(ref, { format: 'png', quality: 1, width: 1080, height: Math.round(1080 * RATIO[format]), handleGLSurfaceViewOnAndroid: template === '3d' });
+    captureRef(ref, { format: transparent ? 'png' : 'jpg', quality: transparent ? 1 : 0.92, width: 1080, height: Math.round(1080 * RATIO[format]), handleGLSurfaceViewOnAndroid: template === '3d' });
   const waitingMap = template === '3d' && !mapReady;
 
   const share = async () => {
     setBusy('share');
     try {
       const uri = await capture();
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Compartilhar conquista' });
+      await Sharing.shareAsync(uri, transparent ? { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Compartilhar conquista' } : { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Compartilhar conquista' });
       const unlocked = noteShare();
       if (unlocked.length) toast({ icon: 'trophy', title: 'Conquista desbloqueada', message: 'Inspiração: você compartilhou sua primeira conquista.' });
     } catch {
@@ -436,7 +439,17 @@ export default function ShareScreen() {
           >
             <Icon name="download" size={20} color="#FFFFFF" />
           </PressableScale>
-          <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share'} disabled={waitingMap} onPress={share} />
+          {template === '3d' && screenRecorder.available && data.activity ? (
+            // the 3D template is a flyover: render it as a video in the replay screen
+            <Button
+              label="Compartilhar vídeo"
+              arrow
+              style={{ flex: 1 }}
+              onPress={() => router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, export: '1', look } })}
+            />
+          ) : (
+            <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share'} disabled={waitingMap} onPress={share} />
+          )}
         </View>
       </View>
     </View>

@@ -4,6 +4,7 @@ import MapView, { Marker, Polyline, PROVIDER_DEFAULT, type MapType } from 'react
 
 import { buildTrack, followCamera, headingAt, overviewCamera, positionAt, turnTowards, type ReplayTrack } from '@/domain/replay';
 import type { RoutePoint } from '@/domain/types';
+import { Icon } from '@/components/ui/Icon';
 import { useColors } from '@/theme';
 
 export type MapLook = 'map' | 'satellite';
@@ -51,6 +52,10 @@ export function ReplayMap({
   duration,
   reduce,
   legalInset = 0,
+  hold,
+  stops,
+  stopMs = 2600,
+  onStop,
   onProgress,
   onDone,
   style,
@@ -62,6 +67,12 @@ export function ReplayMap({
   reduce?: boolean;
   /** bottom space taken by overlays, so the map's legal label stays visible */
   legalInset?: number;
+  /** keep the camera on the overview and don't start until released */
+  hold?: boolean;
+  /** meters along the track where the flyover pauses (photos), ascending */
+  stops?: number[];
+  stopMs?: number;
+  onStop?: (index: number) => void;
   onProgress: (meters: number) => void;
   onDone: () => void;
   style?: StyleProp<ViewStyle>;
@@ -98,10 +109,12 @@ export function ReplayMap({
     setDone(true);
     onDone();
   });
+  const stopAt = useEffectEvent((i: number) => onStop?.(i));
+  const stopKey = stops?.join(',') ?? '';
 
   useEffect(() => {
     const map = ref.current;
-    if (!ready || !map || track.points.length < 2) return;
+    if (!ready || hold || !map || track.points.length < 2) return;
     let cancelled = false;
     let raf = 0;
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -121,12 +134,22 @@ export function ReplayMap({
     let hd = headingAt(track, 0);
     later(() => map.animateCamera(followCamera(track, positionAt(track, 0), hd, width), { duration: 1800 }), 700);
     later(() => {
-      const t0 = performance.now();
+      let t0 = performance.now();
       let last = t0;
       let lastStats = 0;
+      const marks = stopKey ? stopKey.split(',').map(Number) : [];
+      let si = 0;
+      let holdUntil = 0;
       const tick = () => {
         if (cancelled) return;
         const now = performance.now();
+        // paused on a photo: the clock doesn't advance
+        if (now < holdUntil) {
+          t0 += now - last;
+          last = now;
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         const dt = Math.min(0.1, (now - last) / 1000);
         last = now;
         const k = Math.min(1, (now - t0) / duration);
@@ -138,6 +161,14 @@ export function ReplayMap({
         const stats = now - lastStats > 100 || k >= 1;
         if (stats) lastStats = now;
         report(m, stats);
+        if (si < marks.length && m >= marks[si] && k < 1) {
+          report(m, true);
+          stopAt(si);
+          si++;
+          holdUntil = now + stopMs;
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         if (k < 1) raf = requestAnimationFrame(tick);
         else {
           map.animateCamera(overviewCamera(track, width), { duration: 2200 });
@@ -152,7 +183,7 @@ export function ReplayMap({
       cancelAnimationFrame(raf);
       timers.forEach(clearTimeout);
     };
-  }, [ready, playId, track, width, duration, reduce]);
+  }, [ready, hold, playId, track, width, duration, reduce, stopKey, stopMs]);
 
   const pos = positionAt(track, head);
   const passed = head >= track.total ? pieces.length : Math.min(pieces.length, Math.floor(pos.idx / chunk));
@@ -185,6 +216,13 @@ export function ReplayMap({
       <Marker coordinate={coords[0]} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
         <Dot size={14} color="#FFFFFF" border={c.accent} />
       </Marker>
+      {(stops ?? []).map((sm, j) => (
+        <Marker key={`photo${j}`} coordinate={toLatLng(positionAt(track, sm))} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={2}>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="camera" size={11} color="#0A0A0A" />
+          </View>
+        </Marker>
+      ))}
       <Marker coordinate={toLatLng(pos)} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false} zIndex={3}>
         <Dot size={20} color={c.accent} border="#FFFFFF" />
       </Marker>

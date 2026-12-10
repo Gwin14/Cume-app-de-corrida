@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { FitnessCard } from '@/components/activity/HealthCards';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { Bars } from '@/components/charts/Bars';
 import { Card, Divider, Icon, ProgressBar, SectionHeader, SegmentedControl, Txt } from '@/components/ui';
@@ -177,6 +178,8 @@ export default function StatsScreen() {
           </Card>
         </View>
       ) : null}
+
+      <FitnessCard />
 
       <View style={{ gap: space.m }}>
         <SectionHeader title="Recordes de corrida" />

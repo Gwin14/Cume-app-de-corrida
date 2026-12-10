@@ -12,6 +12,7 @@ import type { Activity, ActivityType, RoutePoint } from '@/domain/types';
 
 import { isAndroid, isExpoGo, isIOS, optionalRequire } from './env';
 import { demoWorkouts } from './demo';
+import { activityEnd, writeWorkout } from './healthWriter';
 
 export type HealthProviderId = 'apple-health' | 'health-connect' | 'demo';
 
@@ -21,14 +22,15 @@ export interface HealthProvider {
   available: () => Promise<boolean>;
   requestAccess: () => Promise<boolean>;
   fetchWorkouts: (since: Date) => Promise<NewActivity[]>;
-  saveWorkout?: (a: Activity) => Promise<boolean>;
+  /** resolves with the id of the saved workout, or false */
+  saveWorkout?: (a: Activity) => Promise<string | false>;
 }
 
 /* ------------------------------ Apple Health ------------------------------ */
 
 type HKModule = typeof import('@kingstinct/react-native-healthkit');
 let hk: HKModule | null | undefined;
-function HK(): HKModule | null {
+export function HK(): HKModule | null {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: native module absent in Expo Go
   if (hk === undefined) hk = isIOS ? optionalRequire(() => require('@kingstinct/react-native-healthkit') as HKModule) : null;
   return hk;
@@ -71,12 +73,25 @@ const appleHealth: HealthProvider = {
         'HKWorkoutRouteTypeIdentifier',
         'HKQuantityTypeIdentifierDistanceWalkingRunning',
         'HKQuantityTypeIdentifierActiveEnergyBurned',
+        'HKQuantityTypeIdentifierStepCount',
+        'HKQuantityTypeIdentifierFlightsClimbed',
+        // from a watch or chest strap
+        'HKQuantityTypeIdentifierHeartRate',
+        'HKQuantityTypeIdentifierRestingHeartRate',
+        'HKQuantityTypeIdentifierVO2Max',
+        'HKQuantityTypeIdentifierHeartRateRecoveryOneMinute',
+        'HKQuantityTypeIdentifierRunningPower',
+        'HKQuantityTypeIdentifierRunningStrideLength',
+        'HKQuantityTypeIdentifierRunningVerticalOscillation',
+        'HKQuantityTypeIdentifierRunningGroundContactTime',
       ],
       toShare: [
         'HKWorkoutTypeIdentifier',
         'HKWorkoutRouteTypeIdentifier',
         'HKQuantityTypeIdentifierDistanceWalkingRunning',
         'HKQuantityTypeIdentifierActiveEnergyBurned',
+        'HKQuantityTypeIdentifierStepCount',
+        'HKQuantityTypeIdentifierFlightsClimbed',
       ],
     } as never);
   },
@@ -129,6 +144,7 @@ const appleHealth: HealthProvider = {
         elevationGainM: gain,
         route,
         externalId: w.uuid,
+        device: w.device?.name || w.sourceRevision?.source?.name || undefined,
         calories: w.totalEnergyBurned ? Math.round(w.totalEnergyBurned.quantity) : estimateCalories(type, durationSec, distanceM),
       });
     }
@@ -137,12 +153,21 @@ const appleHealth: HealthProvider = {
   async saveWorkout(a) {
     const m = HK();
     if (!m) return false;
+    // ask again: new types (steps, heart rate…) were added after some users connected
+    await this.requestAccess().catch(() => false);
+    // complete workout (pauses, laps, per-minute samples, elevation, route speed)
+    const id = await writeWorkout(a);
+    if (id) return id;
+    // fallback when the local module isn't in this build: summary only
     const T = m.WorkoutActivityType;
     const kind =
       a.type === 'walk' ? T.walking : a.type === 'hike' ? T.hiking : a.type === 'stairs' ? T.stairClimbing : T.running;
     const start = new Date(a.startedAt);
-    const end = new Date(a.startedAt + a.durationSec * 1000);
-    const w = await m.saveWorkoutSample(kind, [], start, end, { distance: a.distanceM, energyBurned: a.calories });
+    const end = new Date(activityEnd(a));
+    const w = await m.saveWorkoutSample(kind, [], start, end, { distance: a.distanceM, energyBurned: a.calories }, {
+      HKIndoorWorkout: a.type === 'treadmill' || a.type === 'stairs',
+      HKExternalUUID: a.id,
+    } as never);
     if (a.route && a.route.length > 1) {
       await w.saveWorkoutRoute(
         a.route.map((p) => ({
@@ -150,14 +175,14 @@ const appleHealth: HealthProvider = {
           longitude: p.lng,
           altitude: p.alt ?? 0,
           date: new Date(a.startedAt + p.t),
-          course: 0,
-          speed: 0,
+          course: -1,
+          speed: -1,
           horizontalAccuracy: 5,
           verticalAccuracy: 5,
         })),
       );
     }
-    return true;
+    return w.uuid;
   },
 };
 
@@ -260,14 +285,14 @@ const healthConnect: HealthProvider = {
     if (!m) return false;
     const E = m.ExerciseType;
     const start = new Date(a.startedAt).toISOString();
-    const end = new Date(a.startedAt + a.durationSec * 1000).toISOString();
+    const end = new Date(activityEnd(a)).toISOString();
     const exerciseType =
       a.type === 'walk' ? E.WALKING : a.type === 'hike' ? E.HIKING : a.type === 'stairs' ? E.STAIR_CLIMBING : a.type === 'treadmill' ? E.RUNNING_TREADMILL : E.RUNNING;
     await m.insertRecords([
       { recordType: 'ExerciseSession', startTime: start, endTime: end, exerciseType, title: a.title },
       { recordType: 'Distance', startTime: start, endTime: end, distance: { value: a.distanceM, unit: 'meters' } },
     ] as never);
-    return true;
+    return `hc:${a.id}`;
   },
 };
 
@@ -317,7 +342,7 @@ export function dedupe(incoming: NewActivity[], existing: Activity[]) {
     (n) =>
       !existing.some(
         (e) =>
-          (n.externalId && e.externalId === n.externalId) ||
+          (n.externalId && (e.externalId === n.externalId || e.healthWorkoutId === n.externalId)) ||
           (Math.abs(e.startedAt - n.startedAt) < 120000 && Math.abs(e.distanceM - n.distanceM) < 300),
       ),
   );

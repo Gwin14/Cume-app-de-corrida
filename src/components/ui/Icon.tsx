@@ -86,6 +86,11 @@ const MAP = {
   phone: ['iphone', 'smartphone'],
   widget: ['square.grid.2x2.fill', 'widgets'],
   island: ['platter.filled.top.iphone', 'notifications_active'],
+  shoe: ['shoe.fill', 'steps'],
+  watch: ['applewatch', 'watch'],
+  camera: ['camera.fill', 'photo_camera'],
+  bag: ['backpack.fill', 'backpack'],
+  sparkles: ['sparkles', 'auto_awesome'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type IconName = keyof typeof MAP;

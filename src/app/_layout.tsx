@@ -148,6 +148,13 @@ export default function RootLayout() {
             <Stack.Screen name="postcards" options={{ title: 'Cartões-postais', headerLargeTitle: true }} />
             <Stack.Screen name="stats" options={{ title: 'Estatísticas', headerLargeTitle: true }} />
             <Stack.Screen name="settings" options={{ title: 'Ajustes', headerLargeTitle: true }} />
+            <Stack.Screen name="photos/[id]" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="gear/index" options={{ title: 'Equipamentos', headerLargeTitle: true }} />
+            <Stack.Screen name="gear/edit" options={{ presentation: 'modal', title: 'Equipamento' }} />
+            <Stack.Screen
+              name="gear/pick"
+              options={{ presentation: 'formSheet', sheetAllowedDetents: [0.55, 1], sheetGrabberVisible: true, headerShown: false }}
+            />
             <Stack.Screen name="challenge" options={{ presentation: 'modal', headerShown: false }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboarded}>

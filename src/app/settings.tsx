@@ -1,5 +1,6 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -19,6 +20,7 @@ import { ensureNotificationPermission, rescheduleReminders } from '@/services/no
 import { syncHealth } from '@/services/sync';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
+import { useGear } from '@/store/gear';
 import { useJourney } from '@/store/journey';
 import { SCALE_LABEL, SCALE_M_PER_KM, useProfile, type Scale } from '@/store/profile';
 import { toast } from '@/store/ui';
@@ -101,6 +103,7 @@ export default function SettingsScreen() {
 
   const reminderTime = new Date();
   reminderTime.setHours(p.reminder.hour, p.reminder.minute, 0, 0);
+  const gearCount = useGear((s) => s.items.filter((g) => !g.retired).length);
   const input = { flex: 1, textAlign: 'right' as const, color: c.secondaryLabel, fontSize: 17, paddingVertical: 4 };
 
   return (
@@ -118,8 +121,47 @@ export default function SettingsScreen() {
           icon="ruler"
           title="Peso (kg)"
           subtitle="Usado só para estimar calorias"
-          right={<TextInput defaultValue={String(p.weightKg)} keyboardType="number-pad" onEndEditing={(e) => p.set({ weightKg: Math.max(30, Math.min(250, Number(e.nativeEvent.text) || p.weightKg)) })} style={[input, { flex: 0, minWidth: 48 }]} maxLength={3} />}
+          right={
+            <TextInput
+              // the field is narrow and right-aligned: tapping it put the caret
+              // before the digits, so backspace could not clear the old value
+              key={p.weightKg}
+              defaultValue={String(p.weightKg).replace('.', ',')}
+              keyboardType="decimal-pad"
+              selectTextOnFocus
+              onEndEditing={(e) => {
+                const v = Number(e.nativeEvent.text.replace(',', '.'));
+                p.set({ weightKg: v ? Math.round(Math.max(30, Math.min(250, v)) * 10) / 10 : p.weightKg });
+              }}
+              style={[input, { flex: 0, minWidth: 72 }]}
+              maxLength={5}
+            />
+          }
         />
+        <Divider inset={58} />
+        <ListRow
+          icon="heart"
+          title="FC máxima"
+          subtitle="Para as zonas de frequência cardíaca"
+          right={
+            <TextInput
+              key={p.maxHr ?? 0}
+              defaultValue={p.maxHr ? String(p.maxHr) : ''}
+              placeholder="Auto"
+              placeholderTextColor={c.tertiaryLabel}
+              keyboardType="number-pad"
+              selectTextOnFocus
+              onEndEditing={(e) => {
+                const v = Number(e.nativeEvent.text);
+                p.set({ maxHr: v >= 120 && v <= 230 ? Math.round(v) : undefined });
+              }}
+              style={[input, { flex: 0, minWidth: 72 }]}
+              maxLength={3}
+            />
+          }
+        />
+        <Divider inset={58} />
+        <ListRow icon="shoe" title="Equipamentos" value={gearCount ? String(gearCount) : 'Adicionar'} chevron onPress={() => router.push('/gear')} />
       </Group>
 
       <View style={{ gap: space.s }}>

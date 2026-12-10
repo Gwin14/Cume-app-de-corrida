@@ -29,7 +29,11 @@ export async function syncHealth(opts: { interactive?: boolean; demo?: boolean }
     const list = await prov.fetchWorkouts(since);
     const fresh = dedupe(list, useActivities.getState().items);
     const res = commitActivities(fresh);
-    if (!opts.demo) useProfile.getState().set({ health: { ...useProfile.getState().health, enabled: true, lastSync: Date.now() } });
+    if (!opts.demo) {
+      const h = useProfile.getState().health;
+      // first connection: saving to Health comes on with it (can be turned off in Settings)
+      useProfile.getState().set({ health: { ...h, enabled: true, lastSync: Date.now(), writeBack: h.enabled ? h.writeBack : true } });
+    }
     if (fresh.length) useGame.getState().bump('imports', fresh.length);
     return { imported: fresh.length, ...res };
   } catch (e) {

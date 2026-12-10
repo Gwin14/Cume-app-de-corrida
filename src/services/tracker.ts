@@ -18,8 +18,9 @@ import { commitActivities, type NewActivity } from '@/domain/engine';
 import { dist, distUnit, pace as fmtPace } from '@/domain/format';
 import { computeSplits, downsample, estimateCalories, haversine } from '@/domain/geo';
 import { creditFor, nextCheckpointIndex } from '@/domain/journey';
-import type { Activity, ActivityType, RoutePoint } from '@/domain/types';
-import { getActivity } from '@/store/activities';
+import type { Activity, ActivityPhoto, ActivityType, RoutePoint } from '@/domain/types';
+import { deletePhotoFile } from '@/services/photos';
+import { getActivity, useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
@@ -67,6 +68,12 @@ export interface TrackerState {
   splitsCount: number;
   /** bumps whenever `points` (mutated in place) grows */
   pointCount: number;
+  /** photos taken with the in-app camera during this activity */
+  photos: ActivityPhoto[];
+  /** steps since start (phone pedometer) */
+  steps: number;
+  /** live cadence, steps per minute */
+  cadence: number | null;
 }
 
 const initial: TrackerState = {
@@ -88,6 +95,9 @@ const initial: TrackerState = {
   lastEvent: null,
   splitsCount: 0,
   pointCount: 0,
+  photos: [],
+  steps: 0,
+  cadence: null,
 };
 
 export interface PendingRun {
@@ -124,6 +134,11 @@ class Tracker {
   private bgActive = false;
   private stepsBase = 0;
   private pts: RoutePoint[] = [];
+  private stepWatch: { remove: () => void } | null = null;
+  private stepSeries: [number, number][] = [];
+  private stepWindow: [number, number][] = [];
+  private pauses: { from: number; to: number }[] = [];
+  private pausedAt: number | null = null;
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -213,6 +228,7 @@ class Tracker {
     else if (source === 'gps') await this.startGps();
     else if (source === 'pedometer') this.startPedometer();
     else if (source === 'barometer') this.startBarometer();
+    if (source !== 'pedometer') this.startStepCounter();
 
     say(opts.mode.kind === 'intervals' ? 'Treino intervalado iniciado. Série 1. Corra!' : 'Atividade iniciada. Bora!');
     Live.startRun(this.liveProps());
@@ -222,6 +238,7 @@ class Tracker {
     if (this.state.status !== 'running') return;
     this.accumulatedMs += Date.now() - this.resumedAt;
     this.lastGood = null;
+    this.pausedAt = Date.now() - this.state.startedAt;
     this.set({ status: 'paused', elapsedMs: this.accumulatedMs, currentPaceSec: null });
     say('Atividade pausada.');
     Live.updateRun(this.liveProps());
@@ -230,9 +247,17 @@ class Tracker {
   resume() {
     if (this.state.status !== 'paused') return;
     this.resumedAt = Date.now();
+    if (this.pausedAt != null) this.pauses.push({ from: this.pausedAt, to: Date.now() - this.state.startedAt });
+    this.pausedAt = null;
     this.set({ status: 'running' });
     say('Retomando.');
     Live.updateRun(this.liveProps());
+  }
+
+  /** A photo taken mid-activity; kept with the activity on finish. */
+  addPhoto(photo: ActivityPhoto) {
+    if (this.state.status === 'idle' || this.state.status === 'finished') return;
+    this.set({ photos: [...this.state.photos, photo] });
   }
 
   /** Adjust distance manually (treadmill calibration). */
@@ -244,12 +269,18 @@ class Tracker {
   async finish(): Promise<{ activityId: string } | null> {
     if (this.state.status === 'idle') return null;
     if (this.state.status === 'running') this.accumulatedMs += Date.now() - this.resumedAt;
+    // a run finished while paused ends where the pause began
+    const endT = this.pausedAt ?? Date.now() - this.state.startedAt;
+    const pauses = this.pauses.filter((x) => x.to - x.from >= 1000 && x.to <= endT);
+    this.recordSteps(this.state.steps, true);
+    const stepSeries = this.stepSeries.filter(([t]) => t <= endT);
     const s = this.state;
     this.stopSources();
     const durationSec = this.accumulatedMs / 1000;
     this.set({ status: 'finished', elapsedMs: this.accumulatedMs });
     deactivateKeepAwake('run').catch(() => {});
     if (durationSec < 30) {
+      s.photos.forEach(deletePhotoFile);
       Live.endRun(this.liveProps(), true);
       this.reset();
       return null;
@@ -275,18 +306,28 @@ class Tracker {
       splits: s.points.length > 1 ? computeSplits(s.points, p.units === 'imperial' ? 1609.344 : 1000) : undefined,
       calories: estimateCalories(s.type, durationSec, s.distanceM, p.weightKg),
       ghost,
+      photos: s.photos.length ? s.photos : undefined,
+      pauses: pauses.length ? pauses : undefined,
+      endedAt: s.startedAt + endT,
+      steps: s.steps > 0 ? s.steps : undefined,
+      stepSeries: s.steps > 0 ? stepSeries : undefined,
     };
     const { ids } = commitActivities([n]);
     Live.endRun({ ...this.liveProps(), status: 'Concluída' });
     if (p.health.enabled && p.health.writeBack) {
       const saved = getActivity(ids[0]);
-      if (saved) healthProvider().saveWorkout?.(saved).catch(() => {});
+      if (saved)
+        healthProvider()
+          .saveWorkout?.(saved)
+          .then((hid) => hid && useActivities.getState().update(saved.id, { healthWorkoutId: hid }))
+          .catch((e) => __DEV__ && console.warn('[cume] health write failed', e));
     }
     this.reset();
     return { activityId: ids[0] };
   }
 
   discard() {
+    this.state.photos.forEach(deletePhotoFile);
     this.stopSources();
     deactivateKeepAwake('run').catch(() => {});
     Live.endRun(this.liveProps(), true);
@@ -309,11 +350,17 @@ class Tracker {
     this.simDistCache = [];
     this.pts = [];
     this.lastGhostCall = 0;
+    this.stepSeries = [];
+    this.stepWindow = [];
+    this.pauses = [];
+    this.pausedAt = null;
     this.state = { ...initial, points: this.pts };
     this.listeners.forEach((l) => l());
   }
 
   private stopSources() {
+    this.stepWatch?.remove();
+    this.stepWatch = null;
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     this.watch?.remove();
@@ -504,6 +551,7 @@ class Tracker {
           return;
         }
         this.pedo = Pedometer.watchStepCount((r) => {
+          this.recordSteps(r.steps);
           if (this.state.status !== 'running') {
             this.stepsBase = r.steps - Math.round(this.state.distanceM / stride);
             return;
@@ -516,6 +564,32 @@ class Tracker {
         });
       })
       .catch(() => {});
+  }
+
+  /** Steps and cadence from the phone's motion coprocessor (any activity). */
+  private startStepCounter() {
+    if (this.state.source === 'simulated') return;
+    Pedometer.isAvailableAsync()
+      .then((ok) => {
+        if (!ok || this.state.status === 'idle' || this.stepWatch) return;
+        this.stepWatch = Pedometer.watchStepCount((r) => this.recordSteps(r.steps));
+      })
+      .catch(() => {});
+  }
+
+  /** `total` = steps since the counter started. Keeps a 10 s series and a 20 s cadence window. */
+  private recordSteps(total: number, force = false) {
+    if (this.state.status === 'idle') return;
+    const now = Date.now();
+    const t = now - this.state.startedAt;
+    const last = this.stepSeries[this.stepSeries.length - 1];
+    if (force || !last || t - last[0] >= 10_000) this.stepSeries.push([t, total]);
+    this.stepWindow.push([now, total]);
+    while (this.stepWindow.length > 2 && now - this.stepWindow[0][0] > 20_000) this.stepWindow.shift();
+    const first = this.stepWindow[0];
+    const dt = (now - first[0]) / 60_000;
+    const cadence = this.state.status === 'running' && dt > 0.1 ? Math.round((total - first[1]) / dt) : null;
+    if (total !== this.state.steps || cadence !== this.state.cadence) this.set({ steps: total, cadence: cadence && cadence > 0 ? cadence : null });
   }
 
   private startBarometer() {

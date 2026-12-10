@@ -43,6 +43,76 @@ export interface Activity {
   landmarkId?: string;
   ghost?: { againstId: string; deltaSec: number; won: boolean };
   notes?: string;
+  /** equipment used (see store/gear) */
+  gearIds?: string[];
+  /** device that recorded it, when the source tells (e.g. "Apple Watch de Ana") */
+  device?: string;
+  /** photos taken during or picked for this activity; shown on the replay */
+  photos?: ActivityPhoto[];
+  /** pauses, ms since start (recorded in the app) */
+  pauses?: { from: number; to: number }[];
+  /** wall-clock end (start + moving time + pauses), when known */
+  endedAt?: number;
+  /** phone pedometer: total steps and a [ms since start, cumulative steps] series */
+  steps?: number;
+  stepSeries?: [number, number][];
+  /** read from Apple Health (watch / chest strap), see services/healthMetrics */
+  hr?: HeartRateData;
+  dynamics?: RunningDynamics;
+  /** last time Apple Health was checked for hr/dynamics */
+  healthCheckedAt?: number;
+  /** id of the workout written to Apple Health */
+  healthWorkoutId?: string;
+}
+
+export interface HeartRateData {
+  avg: number;
+  max: number;
+  min: number;
+  /** [ms since start, bpm], ≤ ~300 points */
+  series: [number, number][];
+  /** where it came from, e.g. "Apple Watch de Ana" */
+  source?: string;
+}
+
+/** Averages from Apple Watch running metrics (iOS 16+). */
+export interface RunningDynamics {
+  powerW?: number;
+  strideM?: number;
+  verticalOscillationCm?: number;
+  groundContactMs?: number;
+}
+
+export interface ActivityPhoto {
+  id: string;
+  /** file:// copy owned by the app, or ph:// asset from the photo library */
+  uri: string;
+  /** ms since activity start */
+  t: number;
+  lat?: number;
+  lng?: number;
+  width?: number;
+  height?: number;
+  source: 'camera' | 'library';
+}
+
+/* ---------- Gear ---------- */
+
+export type GearKind = 'shoes' | 'watch' | 'other';
+
+export interface Gear {
+  id: string;
+  kind: GearKind;
+  name: string;
+  /** start counting from this day (activities before it are not auto-tagged) */
+  since: number;
+  /** activity types this gear is added to automatically */
+  defaultFor: ActivityType[];
+  /** device name reported by Apple Health, for watches */
+  device?: string;
+  /** distance alert, in meters (shoes) */
+  limitM?: number;
+  retired?: boolean;
 }
 
 /* ---------- Landmarks ---------- */

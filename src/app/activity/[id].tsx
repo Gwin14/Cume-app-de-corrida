@@ -1,16 +1,21 @@
+import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo } from 'react';
 import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { BestEffortsCard, DynamicsCard, HeartRateCard } from '@/components/activity/HealthCards';
 import { RouteMap } from '@/components/activity/RouteMap';
 import { SOURCE_LABEL, TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { ElevationChart } from '@/components/charts/ElevationChart';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Card, Icon, IconTile, PressableScale, SectionHeader, Txt } from '@/components/ui';
+import { Card, Chip, Icon, IconTile, PressableScale, SectionHeader, Txt } from '@/components/ui';
 import { showActions } from '@/components/ui/actions';
 import { getLandmark } from '@/data/landmarks';
 import { deleteActivity } from '@/domain/engine';
 import { distLabel, duration, meters, pace, paceUnit, shortDate, time, weekday } from '@/domain/format';
 import { getActivity, useActivities } from '@/store/activities';
+import { GEAR_KIND_ICON, useGear } from '@/store/gear';
+import { fetchActivityHealth, maxHeartRate, shouldCheckHealth } from '@/services/healthMetrics';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 
@@ -20,8 +25,25 @@ export default function ActivityDetail() {
   const { width } = useWindowDimensions();
   const units = useProfile((s) => s.units);
   const a = useActivities((s) => s.items.find((x) => x.id === id));
+  const gear = useGear((s) => s.items);
   const l = getLandmark(a?.landmarkId);
   const ghostOf = a?.ghost ? getActivity(a.ghost.againstId) : undefined;
+
+  const allActs = useActivities((s) => s.items);
+  const maxHr = useMemo(() => maxHeartRate(allActs), [allActs]);
+
+  // heart rate / running metrics a watch saved to Apple Health for this time
+  useEffect(() => {
+    const act = getActivity(id);
+    if (!act || !shouldCheckHealth(act)) return;
+    let alive = true;
+    fetchActivityHealth(act)
+      .then((patch) => alive && patch && useActivities.getState().update(act.id, patch))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   const splits = a?.splits ?? [];
   const fastest = Math.min(...splits.filter((s) => s.meters > 200).map((s) => s.durationSec / s.meters));
@@ -58,6 +80,7 @@ export default function ActivityDetail() {
       },
     ]);
 
+  const gearUsed = (a.gearIds ?? []).map((id) => gear.find((g) => g.id === id)).filter((g) => !!g);
   const cells: [string, string][] = [
     ['Distância', distLabel(a.distanceM, units)],
     ['Tempo', duration(a.durationSec)],
@@ -65,6 +88,14 @@ export default function ActivityDetail() {
     ['Elevação', `${Math.round(a.elevationGainM)} m`],
     ['Calorias', a.calories ? `${Math.round(a.calories)} kcal` : '—'],
     ['Na jornada', a.credit > 0 ? `+${meters(a.credit, units)}` : '—'],
+    ...(a.hr ? ([['FC média', `${a.hr.avg} bpm`]] as [string, string][]) : []),
+    ...(a.steps && a.durationSec > 60 && a.type !== 'stairs'
+      ? ([
+          ['Cadência', `${Math.round(a.steps / (a.durationSec / 60))} spm`],
+          ['Passos', a.steps.toLocaleString('pt-BR')],
+        ] as [string, string][])
+      : []),
+    ...(a.pauses?.length ? ([['Parado', duration(a.pauses.reduce((t, p) => t + (p.to - p.from), 0) / 1000)]] as [string, string][]) : []),
   ];
   const cellW = (width - space.l * 2 - space.l * 2 - space.m * 2) / 3;
 
@@ -160,6 +191,55 @@ export default function ActivityDetail() {
             </View>
           </Card>
         ) : null}
+
+        <Card onPress={() => router.push({ pathname: '/photos/[id]', params: { id: a.id } })} style={{ gap: space.m }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
+              FOTOS DO REPLAY
+            </Txt>
+            <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />
+          </View>
+          {a.photos?.length ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>
+              {a.photos.map((p) => (
+                <Image key={p.id} source={{ uri: p.uri }} style={{ width: 64, height: 64, borderRadius: radius.tag }} contentFit="cover" recyclingKey={p.id} />
+              ))}
+            </ScrollView>
+          ) : (
+            <Txt variant="subhead" tone="secondary">
+              Adicione fotos: o Cume sugere as que você tirou durante a atividade.
+            </Txt>
+          )}
+        </Card>
+
+        <Card onPress={() => router.push({ pathname: '/gear/pick', params: { activity: a.id } })} style={{ gap: space.m }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
+              EQUIPAMENTOS
+            </Txt>
+            <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />
+          </View>
+          {gearUsed.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
+              {gearUsed.map((g) => (
+                <Chip key={g.id} label={g.name} icon={GEAR_KIND_ICON[g.kind]} />
+              ))}
+            </View>
+          ) : (
+            <Txt variant="subhead" tone="secondary">
+              Toque para marcar tênis, relógio e outros.
+            </Txt>
+          )}
+          {a.device ? (
+            <Txt variant="footnote" tone="tertiary">
+              Gravado por {a.device}
+            </Txt>
+          ) : null}
+        </Card>
+
+        {a.hr ? <HeartRateCard hr={a.hr} width={width - space.l * 4} maxHr={maxHr} /> : null}
+        {a.dynamics ? <DynamicsCard d={a.dynamics} /> : null}
+        <BestEffortsCard a={a} units={units} />
 
         {hasRoute && a.route!.some((p) => p.alt != null) ? (
           <View style={{ gap: space.m }}>

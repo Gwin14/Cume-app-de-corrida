@@ -79,14 +79,14 @@
         "expo-image-picker",
         {
           "photosPermission": "Escolha fotos para a sua foto de perfil e para o fundo dos seus cards de conquista.",
-          "cameraPermission": false,
+          "cameraPermission": "Tire fotos durante a atividade para elas aparecerem no replay, no ponto exato do percurso.",
           "microphonePermission": false
         }
       ],
       [
         "expo-media-library",
         {
-          "photosPermission": "O Cume salva seus cards de conquista na galeria.",
+          "photosPermission": "O Cume encontra as fotos que você tirou durante a atividade para colocá-las no replay, e salva seus cards de conquista na galeria.",
           "savePhotosPermission": "O Cume salva seus cards de conquista na galeria.",
           "isAccessMediaLocationEnabled": false
         }
@@ -131,8 +131,8 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "O Cume lê suas corridas, caminhadas e trilhas para transformar cada passo em altitude na sua jornada.",
-          "NSHealthUpdateUsageDescription": "O Cume pode salvar no Apple Saúde as atividades que você grava no app.",
+          "NSHealthShareUsageDescription": "O Cume lê suas corridas, caminhadas e trilhas para transformar cada passo em altitude na sua jornada, e a frequência cardíaca e as métricas do seu relógio para mostrar zonas e desempenho.",
+          "NSHealthUpdateUsageDescription": "O Cume salva no Apple Saúde as atividades que você grava no app, com distância, passos, pausas, parciais e a rota.",
           "background": false
         }
       ],

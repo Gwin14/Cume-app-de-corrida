@@ -33,6 +33,8 @@ export interface Profile {
   health: { enabled: boolean; lastSync?: number; writeBack: boolean };
   simulateGps: boolean;
   weightKg: number;
+  /** max heart rate for zones; unset = highest seen in activities */
+  maxHr?: number;
   createdAt: number;
 }
 
@@ -51,7 +53,7 @@ const defaults: Profile = {
   haptics: true,
   appearance: 'system',
   reminder: { enabled: false, hour: 7, minute: 0 },
-  health: { enabled: false, writeBack: false },
+  health: { enabled: false, writeBack: true },
   simulateGps: false,
   weightKg: 70,
   createdAt: Date.now(),

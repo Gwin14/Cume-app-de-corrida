@@ -32,7 +32,7 @@ export default function ConnectStep() {
     setBusy(false);
     if (ok) {
       ob.set({ importHealth: true });
-      p.set({ health: { ...p.health, enabled: true } });
+      p.set({ health: { ...p.health, enabled: true, writeBack: true } });
     } else toast({ icon: 'info', tone: 'neutral', title: 'Sem acesso', message: `Você pode conectar o ${nativeHealthName} depois em Ajustes.` });
   };
 
