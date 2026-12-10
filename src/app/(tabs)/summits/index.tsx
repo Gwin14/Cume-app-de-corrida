@@ -46,7 +46,7 @@ export default function SummitsScreen() {
   const done = conquered.length;
 
   return (
-    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 120, gap: space.xl }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 140, gap: space.xl }} showsVerticalScrollIndicator={false}>
       <ScreenHeader kicker="Expedições" title={'Escolha seu\npróximo *cume*'}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.l }}>
           <Stat label="Conquistados" value={`${done}/${LANDMARKS.length}`} size="M" />

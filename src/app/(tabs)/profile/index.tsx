@@ -48,7 +48,7 @@ export default function ProfileScreen() {
   const tileW = (inner - space.m) / 2;
 
   return (
-    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 120, gap: space.xl }} showsVerticalScrollIndicator={false}>
+    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 140, gap: space.xl }} showsVerticalScrollIndicator={false}>
       <ScreenHeader
         kicker={`Nível ${rank.level} · ${p.name || 'Você'}`}
         title={`Você é\n*${rank.title}*`}

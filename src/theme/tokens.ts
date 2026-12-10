@@ -43,7 +43,7 @@ export type Palette = {
   gray5: string;
   gray6: string;
   destructive: string;
-  /** Streak protection ("oxygen") — the one status color besides the accent. */
+  /** Streak protection ("oxygen") — kept neutral so lime stays the only hue. */
   oxygen: string;
   oxygenSoft: string;
   /** Deep night tone used behind 3D scenes and share cards. */
@@ -78,8 +78,8 @@ export const dark: Palette = {
   gray5: '#1F1F1F',
   gray6: '#141414',
   destructive: '#FF5A4E',
-  oxygen: '#8ED8FF',
-  oxygenSoft: 'rgba(142,216,255,0.16)',
+  oxygen: '#E8E8E8',
+  oxygenSoft: 'rgba(255,255,255,0.12)',
   night: '#050505',
   nightSoft: '#121212',
   scheme: 'dark',

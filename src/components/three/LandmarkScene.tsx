@@ -40,6 +40,25 @@ export type LandmarkSceneProps = {
 };
 
 const FOV = 30;
+
+/**
+ * three r163+ refuses any context that is `instanceof WebGLRenderingContext`.
+ * expo-gl's GLES3 context inherits from that class, so a real WebGL2 context is
+ * rejected. When the context does expose WebGL2 (vertex array objects), hide the
+ * WebGL1 global just for the constructor; a true GLES2 context still throws and
+ * falls back to the 2D art.
+ */
+function createRenderer(canvas: HTMLCanvasElement, gl: ExpoWebGLRenderingContext) {
+  const g = globalThis as { WebGLRenderingContext?: unknown };
+  const isWebGL2 = typeof (gl as unknown as { createVertexArray?: unknown }).createVertexArray === 'function';
+  const saved = g.WebGLRenderingContext;
+  if (isWebGL2) g.WebGLRenderingContext = undefined;
+  try {
+    return new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGL2RenderingContext, antialias: true });
+  } finally {
+    if (isWebGL2) g.WebGLRenderingContext = saved;
+  }
+}
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
@@ -197,7 +216,7 @@ export function LandmarkScene({
         clientHeight: h,
         getContext: () => gl,
       } as unknown as HTMLCanvasElement;
-      const renderer = new THREE.WebGLRenderer({ canvas, context: gl as unknown as WebGL2RenderingContext, antialias: true });
+      const renderer = createRenderer(canvas, gl);
       renderer.setPixelRatio(1);
       renderer.setSize(w, h, false);
       renderer.setClearColor(new THREE.Color(skyRef.current[1]), 1);

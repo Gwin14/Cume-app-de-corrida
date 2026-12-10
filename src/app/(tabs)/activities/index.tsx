@@ -107,7 +107,7 @@ export default function ActivitiesScreen() {
           getItemType={(i) => i.kind}
           showsVerticalScrollIndicator={false}
           style={{ backgroundColor: c.groupedBackground }}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{ paddingBottom: 140 }}
           ListHeaderComponent={header}
           renderItem={({ item }) =>
             item.kind === 'header' ? (
