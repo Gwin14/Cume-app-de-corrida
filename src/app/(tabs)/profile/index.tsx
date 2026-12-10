@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Avatar } from '@/components/app/Avatar';
 import { ScreenHeader } from '@/components/app/ScreenHeader';
 import { ArcGauge, DotMatrix } from '@/components/charts/Data';
 import { Badge } from '@/components/game/Badge';
@@ -12,6 +13,7 @@ import { heightEquivalent } from '@/domain/compare';
 import { addDays, dayKey, distanceValue, distUnit, duration, durationWords, meters, num } from '@/domain/format';
 import { ACHIEVEMENTS, lifetimeAltitude, personalRecords, rankFor } from '@/domain/gamification';
 import { totals } from '@/domain/stats';
+import { editAvatar } from '@/services/avatar';
 import { nativeHealthName } from '@/services/health';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
@@ -52,7 +54,12 @@ export default function ProfileScreen() {
       <ScreenHeader
         kicker={`Nível ${rank.level} · ${p.name || 'Você'}`}
         title={`Você é\n*${rank.title}*`}
-        right={<ArrowButton icon="gear" variant="glass" accessibilityLabel="Ajustes" onPress={() => router.push('/settings')} />}
+        right={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+            <ArrowButton icon="gear" variant="glass" accessibilityLabel="Ajustes" onPress={() => router.push('/settings')} />
+            <Avatar size={44} editable onPress={editAvatar} />
+          </View>
+        }
       />
 
       <View style={{ paddingHorizontal: space.l, gap: space.xl }}>

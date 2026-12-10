@@ -1,0 +1,52 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.01836,0.04289,0.07639,1.00000",
+      "display-p3:0.01961,0.11134,0.02523,1.00000"
+    ]
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "hidden": true,
+          "image-name": "runner-outline.png",
+          "name": "runner-outline",
+          "opacity": 0.27,
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "image-name": "artwork.jpeg",
+          "name": "artwork",
+          "position": {
+            "scale": 1.42,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

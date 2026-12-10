@@ -17,12 +17,13 @@
         "NSMotionUsageDescription": "O Cume usa o pedômetro e o barômetro para medir esteira e escadas.",
         "NSSupportsLiveActivities": true,
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "icon": "./assets/icons/Cume.icon"
     },
     "android": {
       "package": "app.cume.android",
       "adaptiveIcon": {
-        "backgroundColor": "#050505",
+        "backgroundColor": "#040B14",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -50,7 +51,7 @@
         {
           "backgroundColor": "#050505",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 140,
+          "imageWidth": 180,
           "dark": {
             "backgroundColor": "#050505",
             "image": "./assets/images/splash-icon.png"
@@ -77,7 +78,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Escolha uma foto para usar de fundo nos seus cards de conquista.",
+          "photosPermission": "Escolha fotos para a sua foto de perfil e para o fundo dos seus cards de conquista.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -135,7 +136,25 @@
           "background": false
         }
       ],
-      "react-native-health-connect"
+      "react-native-health-connect",
+      [
+        "./plugins/with-alternate-icon-composer",
+        [
+          "./assets/icons/Cume2.icon"
+        ]
+      ],
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Cume2",
+            "android": {
+              "foregroundImage": "./assets/icons/android-icon-cume2-foreground.png",
+              "backgroundColor": "#000000"
+            }
+          }
+        ]
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

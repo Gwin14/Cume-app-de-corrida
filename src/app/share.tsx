@@ -9,6 +9,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
 
+import { RouteMap3D, type MapLook } from '@/components/activity/Map3D';
 import { RouteThumb } from '@/components/activity/RouteThumb';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
@@ -26,7 +27,7 @@ import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
-type Template = 'journey' | 'route' | 'sticker';
+type Template = 'journey' | 'route' | '3d' | 'sticker';
 type Bg = 'night' | 'accent' | 'landmark' | 'photo';
 type Format = 'story' | 'post' | 'square';
 const RATIO: Record<Format, number> = { story: 16 / 9, post: 5 / 4, square: 1 };
@@ -85,7 +86,25 @@ function useCardData(): CardData | null {
   return null;
 }
 
-function ShareCard({ data, template, bg, photo, w, h }: { data: CardData; template: Template; bg: Bg; photo: string | null; w: number; h: number }) {
+function ShareCard({
+  data,
+  template,
+  bg,
+  look,
+  photo,
+  w,
+  h,
+  onMapLoaded,
+}: {
+  data: CardData;
+  template: Template;
+  bg: Bg;
+  look: MapLook;
+  photo: string | null;
+  w: number;
+  h: number;
+  onMapLoaded?: () => void;
+}) {
   const c = useColors();
   const volt = bg === 'accent';
   const fg = volt ? c.onAccent : '#FFFFFF';
@@ -125,6 +144,25 @@ function ShareCard({ data, template, bg, photo, w, h }: { data: CardData; templa
       </Txt>
     </View>
   );
+
+  if (template === '3d' && data.activity?.route) {
+    return (
+      <View style={{ width: w, height: h, backgroundColor: '#050505', overflow: 'hidden' }}>
+        <RouteMap3D route={data.activity.route} look={look} width={w} height={h} onLoaded={onMapLoaded} />
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.75)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: h * 0.38 }} />
+        <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.88)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: h * 0.4 }} />
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { padding: pad, justifyContent: 'space-between' }]}>
+          <View style={{ gap: w * 0.04 }}>
+            {brand}
+            <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * (tall ? 0.1 : 0.085), lineHeight: w * (tall ? 0.105 : 0.09), letterSpacing: -w * 0.003 }} numberOfLines={2} adjustsFontSizeToFit>
+              {data.headline}
+            </Txt>
+          </View>
+          {stats}
+        </View>
+      </View>
+    );
+  }
 
   if (template === 'sticker') {
     return (
@@ -201,8 +239,11 @@ export default function ShareScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const data = useCardData();
+  const params = useLocalSearchParams<{ template?: Template; look?: MapLook }>();
   const hasRoute = !!data?.activity?.route && data.activity.route.length > 4;
-  const [template, setTemplate] = useState<Template>('journey');
+  const [template, setTemplate] = useState<Template>(params.template === '3d' && hasRoute ? '3d' : 'journey');
+  const [look, setLook] = useState<MapLook>(params.look === 'map' ? 'map' : 'satellite');
+  const [mapReady, setMapReady] = useState(false);
   const [bg, setBg] = useState<Bg>('night');
   const [format, setFormat] = useState<Format>('story');
   const [photo, setPhoto] = useState<string | null>(null);
@@ -233,7 +274,9 @@ export default function ShareScreen() {
     }
   };
 
-  const capture = () => captureRef(ref, { format: 'png', quality: 1, width: 1080, height: Math.round(1080 * RATIO[format]) });
+  const capture = () =>
+    captureRef(ref, { format: 'png', quality: 1, width: 1080, height: Math.round(1080 * RATIO[format]), handleGLSurfaceViewOnAndroid: template === '3d' });
+  const waitingMap = template === '3d' && !mapReady;
 
   const share = async () => {
     setBusy('share');
@@ -268,9 +311,14 @@ export default function ShareScreen() {
     }
   };
 
-  const templates: { id: Template; label: string; icon: 'mountain' | 'route' | 'sticker' }[] = [
+  const templates: { id: Template; label: string; icon: 'mountain' | 'route' | 'layers' | 'sticker' }[] = [
     { id: 'journey', label: 'Jornada', icon: 'mountain' },
-    ...(hasRoute ? [{ id: 'route' as const, label: 'Rota', icon: 'route' as const }] : []),
+    ...(hasRoute
+      ? [
+          { id: 'route' as const, label: 'Rota', icon: 'route' as const },
+          { id: '3d' as const, label: 'Replay 3D', icon: 'layers' as const },
+        ]
+      : []),
     { id: 'sticker', label: 'Adesivo', icon: 'sticker' },
   ];
   const bgs: { id: Bg; label: string }[] = [
@@ -298,7 +346,7 @@ export default function ShareScreen() {
 
       <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1, paddingVertical: space.l }}>
         <Animated.View
-          key={`${template}${format}`}
+          key={`${template}${format}${template === '3d' ? look : ''}`}
           entering={FadeIn.duration(200)}
           style={{
             borderRadius: radius.card,
@@ -311,7 +359,7 @@ export default function ShareScreen() {
         >
           {template === 'sticker' && photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           <View ref={ref} collapsable={false} style={{ backgroundColor: 'transparent' }}>
-            <ShareCard data={data} template={template} bg={bg} photo={photo} w={w} h={h} />
+            <ShareCard data={data} template={template} bg={bg} look={look} photo={photo} w={w} h={h} onMapLoaded={() => setMapReady(true)} />
           </View>
         </Animated.View>
         {template === 'sticker' ? (
@@ -324,14 +372,51 @@ export default function ShareScreen() {
       <View style={{ gap: space.m, paddingBottom: Math.max(insets.bottom, space.l) }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
           {templates.map((t) => (
-            <Chip key={t.id} label={t.label} icon={t.icon} selected={template === t.id} onPress={() => setTemplate(t.id)} />
+            <Chip
+              key={t.id}
+              label={t.label}
+              icon={t.icon}
+              selected={template === t.id}
+              onPress={() => {
+                if (t.id === '3d' && template !== '3d') setMapReady(false);
+                setTemplate(t.id);
+              }}
+            />
           ))}
           <View style={{ width: 1, backgroundColor: c.separator, marginHorizontal: space.xs }} />
           {(Object.keys(RATIO) as Format[]).map((f) => (
-            <Chip key={f} label={FORMAT_LABEL[f]} selected={format === f} onPress={() => setFormat(f)} />
+            <Chip
+              key={f}
+              label={FORMAT_LABEL[f]}
+              selected={format === f}
+              onPress={() => {
+                if (template === '3d' && f !== format) setMapReady(false);
+                setFormat(f);
+              }}
+            />
           ))}
         </ScrollView>
-        {template !== 'sticker' ? (
+        {template === '3d' ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
+            {(
+              [
+                ['satellite', 'Satélite'],
+                ['map', 'Mapa'],
+              ] as const
+            ).map(([id, label]) => (
+              <Chip
+                key={id}
+                label={label}
+                icon={id === 'satellite' ? 'globe' : 'map'}
+                selected={look === id}
+                onPress={() => {
+                  if (id !== look) setMapReady(false);
+                  setLook(id);
+                }}
+              />
+            ))}
+          </ScrollView>
+        ) : template !== 'sticker' ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
             {bgs.map((b) => (
               <Chip key={b.id} label={b.label} icon={b.id === 'photo' ? 'photo' : undefined} selected={bg === b.id} onPress={() => (b.id === 'photo' ? pickPhoto() : setBg(b.id))} />
@@ -345,13 +430,13 @@ export default function ShareScreen() {
         <View style={{ flexDirection: 'row', gap: space.m, paddingHorizontal: space.l, marginTop: space.xs }}>
           <PressableScale
             onPress={save}
-            disabled={busy != null}
+            disabled={busy != null || waitingMap}
             accessibilityLabel="Salvar na galeria"
             style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', opacity: busy === 'save' ? 0.5 : 1 }}
           >
             <Icon name="download" size={20} color="#FFFFFF" />
           </PressableScale>
-          <Button label="Compartilhar" arrow style={{ flex: 1 }} loading={busy === 'share'} onPress={share} />
+          <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share'} disabled={waitingMap} onPress={share} />
         </View>
       </View>
     </View>

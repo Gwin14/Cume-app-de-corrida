@@ -16,6 +16,8 @@ export const SCALE_LABEL: Record<Scale, string> = { light: 'Leve', standard: 'Pa
 export interface Profile {
   onboarded: boolean;
   name: string;
+  /** local file (or data URI on web) — display only */
+  avatarUri?: string;
   goal: Goal;
   level: Level;
   activity: PreferredActivity;
@@ -67,7 +69,7 @@ export const useProfile = create<ProfileStore>()(
       ...defaults,
       hydrated: false,
       set: (patch) => set(patch),
-      reset: () => set({ ...defaults, createdAt: Date.now() }),
+      reset: () => set({ ...defaults, avatarUri: undefined, createdAt: Date.now() }),
     }),
     {
       name: 'cume.profile.v1',

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
 import { Icon, ProgressBar, Txt, type IconName } from '@/components/ui';
 import { num } from '@/domain/format';
@@ -26,7 +26,7 @@ function Check({ done }: { done: boolean }) {
   const s = useSharedValue(1);
   const was = useRef(done);
   useEffect(() => {
-    if (done && !was.current) s.set(withSequence(withTiming(1.25, { duration: 140 }), withSpring(1, { damping: 12, stiffness: 260 })));
+    if (done && !was.current) s.set(withSequence(withTiming(1.1, { duration: 120 }), withTiming(1, { duration: 200 })));
     was.current = done;
   }, [done, s]);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: s.get() }] }));

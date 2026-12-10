@@ -273,7 +273,7 @@ const healthConnect: HealthProvider = {
 
 /* ------------------------------ Demo ------------------------------ */
 
-const demo: HealthProvider = {
+export const demoProvider: HealthProvider = {
   id: 'demo',
   name: 'Dados de exemplo',
   available: async () => true,
@@ -291,7 +291,7 @@ export function nativeHealthProvider(): HealthProvider | null {
 }
 
 export function healthProvider(): HealthProvider {
-  return nativeHealthProvider() ?? demo;
+  return nativeHealthProvider() ?? demoProvider;
 }
 
 export const nativeHealthName = isIOS ? 'Apple Saúde' : 'Health Connect';

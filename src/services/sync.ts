@@ -7,7 +7,7 @@ import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useProfile } from '@/store/profile';
 
-import { dedupe, healthProvider, nativeHealthProvider } from './health';
+import { dedupe, demoProvider, healthProvider, nativeHealthProvider } from './health';
 
 export type SyncResult = { imported: number; rewards: Reward[]; ids: string[]; error?: string };
 
@@ -18,7 +18,7 @@ export async function syncHealth(opts: { interactive?: boolean; demo?: boolean }
   running = true;
   try {
     const p = useProfile.getState();
-    const prov = opts.demo ? healthProvider() : nativeHealthProvider() ?? (opts.interactive ? healthProvider() : null);
+    const prov = opts.demo ? demoProvider : nativeHealthProvider() ?? (opts.interactive ? healthProvider() : null);
     if (!prov) return { imported: 0, rewards: [], ids: [], error: 'Indisponível neste ambiente' };
     if (!(await prov.available())) return { imported: 0, rewards: [], ids: [], error: `${prov.name} não está disponível neste aparelho` };
     if (opts.interactive) {

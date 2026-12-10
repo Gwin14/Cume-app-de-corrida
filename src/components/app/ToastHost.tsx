@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, PressableScale, Txt } from '@/components/ui';
 import { useUI } from '@/store/ui';
-import { radius, space, useColors } from '@/theme';
+import { easeOut, radius, space, useColors } from '@/theme';
 
 /** One transient banner at a time, under the Dynamic Island. */
 export function ToastHost() {
@@ -24,7 +24,7 @@ export function ToastHost() {
   if (!t) return null;
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 6, alignItems: 'center' }]}>
-      <Animated.View key={t.id} entering={SlideInUp.springify().damping(22).stiffness(260)} exiting={FadeOutUp.duration(180)}>
+      <Animated.View key={t.id} entering={SlideInUp.duration(300).easing(easeOut)} exiting={FadeOutUp.duration(180)}>
         <PressableScale
           haptic={t.href ? 'light' : false}
           onPress={() => {

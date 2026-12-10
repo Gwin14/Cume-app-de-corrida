@@ -13,6 +13,7 @@
     "@react-native-segmented-control/segmented-control": "2.5.7",
     "@shopify/flash-list": "~2.3.2",
     "expo": "~58.1.2",
+    "expo-alternate-app-icons": "^11.0.0",
     "expo-blur": "~58.0.6",
     "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
@@ -72,8 +73,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit"

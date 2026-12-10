@@ -1,12 +1,16 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import Constants from 'expo-constants';
+import { Image } from 'expo-image';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { Alert, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 
+import { Avatar } from '@/components/app/Avatar';
 import { Chip, Divider, Group, Icon, ListRow, SegmentedControl, Toggle, Txt } from '@/components/ui';
 import { distLabel, relativeDay } from '@/domain/format';
+import { APP_ICONS, appIconSupported, currentAppIcon, setAppIcon, type AppIconId } from '@/services/appIcon';
+import { editAvatar } from '@/services/avatar';
 import { isExpoGo } from '@/services/env';
 import { nativeHealthName, nativeHealthProvider } from '@/services/health';
 import { liveActivitiesSupported } from '@/services/liveActivity';
@@ -27,6 +31,17 @@ export default function SettingsScreen() {
   const p = useProfile();
   const native = nativeHealthProvider();
   const [syncing, setSyncing] = useState(false);
+  const [appIcon, setAppIconState] = useState<AppIconId>(currentAppIcon);
+
+  const chooseIcon = async (id: AppIconId) => {
+    if (id === appIcon) return;
+    if (!appIconSupported()) {
+      toast({ icon: 'info', tone: 'neutral', title: 'Indisponível aqui', message: 'Trocar o ícone precisa do app instalado (não funciona no Expo Go).' });
+      return;
+    }
+    if (await setAppIcon(id)) setAppIconState(id);
+    else toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível trocar o ícone' });
+  };
 
   const sw = (value: boolean, onChange: (v: boolean) => void, disabled?: boolean) => (
     <Toggle value={value} onValueChange={onChange} disabled={disabled} />
@@ -91,6 +106,8 @@ export default function SettingsScreen() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 80 }}>
       <Group header="PERFIL">
+        <ListRow icon="photo" title="Foto de perfil" value={p.avatarUri ? 'Alterar' : 'Adicionar'} right={<Avatar size={32} />} onPress={editAvatar} />
+        <Divider inset={58} />
         <ListRow
           icon="person"
           title="Nome"
@@ -225,6 +242,33 @@ export default function SettingsScreen() {
         <Divider inset={58} />
         <ListRow icon="island" title="Live Activity" subtitle="Ritmo e progresso da corrida na Dynamic Island" value={liveActivitiesSupported() ? 'Ativa' : 'Indisponível'} />
       </Group>
+
+      <View style={{ gap: space.s }}>
+        <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
+          ÍCONE DO APP
+        </Txt>
+        <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, flexDirection: 'row', gap: space.l }}>
+          {APP_ICONS.map((ic) => {
+            const on = ic.id === appIcon;
+            return (
+              <Pressable
+                key={ic.id}
+                onPress={() => chooseIcon(ic.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`Ícone ${ic.name}`}
+                style={({ pressed }) => ({ alignItems: 'center', gap: space.s, opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ padding: 3, borderRadius: 22, borderCurve: 'continuous', borderWidth: 2, borderColor: on ? c.accent : 'transparent' }}>
+                  <Image source={ic.preview} style={{ width: 64, height: 64, borderRadius: 16, borderCurve: 'continuous' }} />
+                </View>
+                <Txt variant="footnote" tone={on ? 'accent' : 'secondary'}>
+                  {ic.name}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
 
       <Group header="AVANÇADO">
         <ListRow icon="location" title="GPS simulado" subtitle="Simula uma corrida sem sair do lugar (para testes)" right={sw(p.simulateGps, (v) => p.set({ simulateGps: v }))} />

@@ -26,7 +26,7 @@ import { tracker, useTracker } from '@/services/tracker';
 import { stopSpeaking } from '@/services/voice';
 import { useCurrentJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
-import { radius, space, useColors } from '@/theme';
+import { easeOut, easePop, radius, space, useColors } from '@/theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const WHITE60 = 'rgba(255,255,255,0.6)';
@@ -47,7 +47,7 @@ function Countdown({ onDone }: { onDone: () => void }) {
   }, [n, onDone]);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
-      <Animated.View key={n} entering={ZoomIn.springify().damping(14)} exiting={ZoomOut.duration(160)}>
+      <Animated.View key={n} entering={ZoomIn.duration(420).easing(easePop)} exiting={ZoomOut.duration(160)}>
         <Txt mono weight="700" style={{ fontSize: 220, lineHeight: 230, color: c.onAccent, letterSpacing: -8 }}>
           {n}
         </Txt>
@@ -438,7 +438,7 @@ export default function LiveRun() {
       {showBanner ? (
         <Animated.View
           key={showBanner.key}
-          entering={FadeInDown.springify().damping(18)}
+          entering={FadeInDown.duration(380).easing(easeOut)}
           exiting={FadeOut.duration(200)}
           style={{
             position: 'absolute',

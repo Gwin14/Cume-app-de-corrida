@@ -13,7 +13,7 @@ import { daysBetween, dayKey, distanceValue, distUnit, durationWords, meters, nu
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
-import { radius, space, useColors } from '@/theme';
+import { easePop, radius, space, useColors } from '@/theme';
 
 /** Summit certificate: a medal card for any conquered landmark. */
 export default function Summit() {
@@ -65,7 +65,7 @@ export default function Summit() {
             <DotGrid gap={14} opacity={0.1} />
             <Glow size={width} opacity={0.2} style={{ left: -width * 0.5, top: -width * 0.6 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
-              <Animated.View entering={ZoomIn.springify().damping(12).delay(450)} style={{ width: 104, height: 96, alignItems: 'center', justifyContent: 'center' }}>
+              <Animated.View entering={ZoomIn.duration(420).easing(easePop).delay(450)} style={{ width: 104, height: 96, alignItems: 'center', justifyContent: 'center' }}>
                 {done ? (
                   <View style={{ position: 'absolute' }}>
                     <Scribble kind="circle" width={104} height={96} stroke={7} delay={900} />

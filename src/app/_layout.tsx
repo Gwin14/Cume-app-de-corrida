@@ -12,10 +12,11 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Appearance, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { SplashIntro } from '@/components/app/SplashIntro';
 import { ToastHost } from '@/components/app/ToastHost';
 import { ensureQuests, reconcileStreak } from '@/domain/engine';
 import { plural } from '@/domain/format';
@@ -30,7 +31,8 @@ import { toast } from '@/store/ui';
 import { dark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-SplashScreen.setOptions({ fade: true, duration: 280 });
+// SplashIntro takes over with an identical frame, so the native splash just cuts away.
+SplashScreen.setOptions({ fade: false, duration: 0 });
 
 export const unstable_settings = { anchor: '(tabs)' };
 
@@ -91,6 +93,8 @@ export default function RootLayout() {
   });
   const hydrated = stores && (fontsLoaded || !!fontError);
   const onboarded = useProfile((s) => s.onboarded);
+  const [intro, setIntro] = useState(true);
+  const endIntro = useCallback(() => setIntro(false), []);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -151,6 +155,7 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <ToastHost />
+        {intro && <SplashIntro onDone={endIntro} />}
         <StatusBar style="light" />
       </ThemeProvider>
     </GestureHandlerRootView>

@@ -18,7 +18,7 @@ import { isVertical, kmForUnits } from '@/domain/journey';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
-import { radius, space, useColors } from '@/theme';
+import { easeOut, easePop, radius, space, useColors } from '@/theme';
 
 const W60 = 'rgba(255,255,255,0.62)';
 const SKY_TOP = '#000000';
@@ -99,7 +99,7 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
             {step.checkpoints.slice(0, 2).map((i, k) => (
               <Animated.View
                 key={i}
-                entering={FadeInDown.springify().damping(16).delay(1700 + k * 220)}
+                entering={FadeInDown.duration(380).easing(easeOut).delay(1700 + k * 220)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
               >
                 <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -116,7 +116,7 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
               </Animated.View>
             ))}
             {step.checkpoints.length > 2 ? (
-              <Animated.View entering={FadeInDown.springify().damping(16).delay(1700 + 2 * 220)}>
+              <Animated.View entering={FadeInDown.duration(380).easing(easeOut).delay(1700 + 2 * 220)}>
                 <Txt variant="footnote" style={{ color: W60, paddingHorizontal: space.xs }}>
                   {`+ ${step.checkpoints.length - 2} ${plural(step.checkpoints.length - 2, 'outro marco', 'outros marcos')} nesta subida`}
                 </Txt>
@@ -142,7 +142,7 @@ function SummitStep({ id, height }: { id: string; height: number }) {
     <View style={{ flex: 1 }}>
       <LandmarkScene landmark={l} progress={1} height={height} sky={[SKY_TOP, c.night]} autoRotate />
       <View style={{ paddingHorizontal: space.xl, gap: space.m, alignItems: 'center', marginTop: -space.xxxl }}>
-        <Animated.View entering={ZoomIn.springify().damping(11).delay(400)} style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View entering={ZoomIn.duration(420).easing(easePop).delay(400)} style={{ alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ position: 'absolute' }}>
             <Scribble kind="circle" width={150} height={110} delay={900} />
           </View>
@@ -171,7 +171,7 @@ function StreakStep({ from, to }: { from: number; to: number }) {
   const nextOxy = 7 - (to % 7);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xl, gap: space.l }}>
-      <Animated.View entering={ZoomIn.springify().damping(10).delay(150)}>
+      <Animated.View entering={ZoomIn.duration(420).easing(easePop).delay(150)}>
         <Icon name="flame" size={132} color={c.accent} />
       </Animated.View>
       <CountUp
@@ -210,7 +210,7 @@ function Line({ icon, title, sub, delay, color }: { icon: IconName; title: strin
   const c = useColors();
   return (
     <Animated.View
-      entering={FadeInDown.springify().damping(16).delay(delay)}
+      entering={FadeInDown.duration(380).easing(easeOut).delay(delay)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
     >
       <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color ?? c.accent, alignItems: 'center', justifyContent: 'center' }}>
@@ -234,7 +234,7 @@ function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
   const c = useColors();
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }}>
-      <Animated.View entering={ZoomIn.springify().damping(12)} style={{ alignSelf: 'center', marginBottom: space.l }}>
+      <Animated.View entering={ZoomIn.duration(420).easing(easePop)} style={{ alignSelf: 'center', marginBottom: space.l }}>
         <Ring value={1} from={0} size={120} stroke={12} delay={250} track="rgba(255,255,255,0.12)">
           <Icon name="check" size={44} color={c.accent} weight="bold" />
         </Ring>
@@ -271,7 +271,7 @@ function AwardsStep({ step }: { step: Extract<Step, { kind: 'awards' }> }) {
   ];
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }}>
-      <Animated.View entering={ZoomIn.springify().damping(11)} style={{ alignSelf: 'center', marginBottom: space.m }}>
+      <Animated.View entering={ZoomIn.duration(420).easing(easePop)} style={{ alignSelf: 'center', marginBottom: space.m }}>
         <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 60px rgba(212,255,58,0.4)' }}>
           <Icon name="trophy" size={52} color={c.onAccent} />
         </View>

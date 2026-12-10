@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Avatar } from '@/components/app/Avatar';
 import { Bars } from '@/components/charts/Bars';
 import { ActivityRow } from '@/components/activity/ActivityRow';
 import { QuestList } from '@/components/journey/QuestList';
@@ -45,6 +46,7 @@ export default function JourneyScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const name = useProfile((s) => s.name);
+  const avatarUri = useProfile((s) => s.avatarUri);
   const units = useProfile((s) => s.units);
   const scale = useProfile((s) => s.scale);
   const weeklyKm = useProfile((s) => s.weeklyKm);
@@ -102,9 +104,13 @@ export default function JourneyScreen() {
           accessibilityLabel="Seu perfil"
           style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}
         >
-          <Txt variant="title2" style={{ color: c.onAccent }}>
-            {(name || 'C').slice(0, 1).toUpperCase()}
-          </Txt>
+          {avatarUri ? (
+            <Avatar size={46} />
+          ) : (
+            <Txt variant="title2" style={{ color: c.onAccent }}>
+              {(name || 'C').slice(0, 1).toUpperCase()}
+            </Txt>
+          )}
         </PressableScale>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt variant="label" tone="tertiary">
