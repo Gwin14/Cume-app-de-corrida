@@ -1,22 +1,42 @@
 {
   "expo": {
-    "name": "app-corrida",
-    "slug": "app-corrida",
+    "name": "Cume",
+    "slug": "cume",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "appcorrida",
+    "scheme": "cume",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#101318",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "bundleIdentifier": "app.cume.ios",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "O Cume usa sua localização para registrar a rota, a distância e o ritmo das suas corridas e caminhadas.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada.",
+        "NSMotionUsageDescription": "O Cume usa o pedômetro e o barômetro para medir esteira e escadas.",
+        "NSSupportsLiveActivities": true,
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "app.cume.android",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#101318",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
+      "permissions": [
+        "ACTIVITY_RECOGNITION",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.READ_EXERCISE_ROUTES",
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.READ_ELEVATION_GAINED",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.WRITE_DISTANCE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -28,11 +48,94 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#101318",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 140,
+          "dark": {
+            "backgroundColor": "#101318",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Cume usa sua localização para registrar a rota, a distância e o ritmo das suas corridas e caminhadas.",
+          "locationAlwaysAndWhenInUsePermission": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "locationAlwaysPermission": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "O Cume usa o pedômetro e o barômetro para medir esteira e escadas."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Escolha uma foto para usar de fundo nos seus cards de conquista.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "O Cume salva seus cards de conquista na galeria.",
+          "savePhotosPermission": "O Cume salva seus cards de conquista na galeria.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF5A1F"
+        }
+      ],
+      "expo-sharing",
+      "expo-sqlite",
+      "expo-localization",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "JourneyWidget",
+              "displayName": "Jornada",
+              "description": "Seu progresso rumo ao topo e o próximo marco.",
+              "supportedFamilies": [
+                "systemSmall",
+                "systemMedium",
+                "accessoryRectangular",
+                "accessoryCircular"
+              ]
+            }
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "O Cume lê suas corridas, caminhadas e trilhas para transformar cada passo em altitude na sua jornada.",
+          "NSHealthUpdateUsageDescription": "O Cume pode salvar no Apple Saúde as atividades que você grava no app.",
+          "background": false
+        }
+      ],
+      "react-native-health-connect"
     ],
     "experiments": {
       "typedRoutes": true,

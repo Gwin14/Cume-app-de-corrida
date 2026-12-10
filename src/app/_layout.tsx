@@ -1,18 +1,130 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import '@/services/locationTask';
+
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo } from 'react';
+import { Appearance, AppState, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { ToastHost } from '@/components/app/ToastHost';
+import { ensureQuests, reconcileStreak } from '@/domain/engine';
+import { plural } from '@/domain/format';
+import { rescheduleReminders } from '@/services/notifications';
+import { autoSync } from '@/services/sync';
+import { syncWidgets } from '@/services/widgets';
+import { useActivities } from '@/store/activities';
+import { useGame } from '@/store/game';
+import { useJourney } from '@/store/journey';
+import { useProfile } from '@/store/profile';
+import { toast } from '@/store/ui';
+import { dark, light } from '@/theme';
 
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.setOptions({ fade: true, duration: 280 });
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export const unstable_settings = { anchor: '(tabs)' };
+
+function useHydrated() {
+  const a = useProfile((s) => s.hydrated);
+  const b = useActivities((s) => s.hydrated);
+  const c = useJourney((s) => s.hydrated);
+  const d = useGame((s) => s.hydrated);
+  return a && b && c && d;
+}
+
+async function onAppOpen() {
+  const res = reconcileStreak();
+  ensureQuests();
+  if (res.saved) {
+    toast({ icon: 'oxygen', title: 'Oxigênio usado', message: `Sua sequência de ${res.saved} ${plural(res.saved, 'dia', 'dias')} foi salva.` });
+  } else if (res.lost) {
+    toast({ icon: 'flame', tone: 'neutral', title: 'Nova sequência, novo começo', message: 'Toda montanha começa no primeiro passo.' });
+  }
+  const sync = await autoSync();
+  if (sync?.imported) {
+    toast({
+      icon: 'health',
+      title: `${sync.imported} ${plural(sync.imported, 'atividade importada', 'atividades importadas')}`,
+      message: 'Toque para ver o que você conquistou.',
+      href: `/run/summary/${sync.ids[sync.ids.length - 1]}?batch=1`,
+    });
+  }
+  syncWidgets();
+  rescheduleReminders();
+}
+
+export default function RootLayout() {
+  const hydrated = useHydrated();
+  const onboarded = useProfile((s) => s.onboarded);
+  const appearance = useProfile((s) => s.appearance);
+  const scheme = useColorScheme();
+
+  useEffect(() => {
+    if (process.env.EXPO_OS !== 'web') Appearance.setColorScheme(appearance === 'system' ? 'unspecified' : appearance);
+  }, [appearance]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    SplashScreen.hideAsync().catch(() => {});
+    if (!onboarded) return;
+    onAppOpen();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') onAppOpen();
+    });
+    // keep widgets fresh whenever progress changes
+    const unsubs = [useJourney.subscribe(syncWidgets), useActivities.subscribe(syncWidgets), useGame.subscribe(syncWidgets)];
+    return () => {
+      sub.remove();
+      unsubs.forEach((u) => u());
+    };
+  }, [hydrated, onboarded]);
+
+  const theme = useMemo(() => {
+    const p = scheme === 'dark' ? dark : light;
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, primary: p.accent, background: p.groupedBackground, card: p.background, text: p.label, border: p.separator },
+    };
+  }, [scheme]);
+
+  if (!hydrated) return null;
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+          <Stack.Protected guard={onboarded}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="landmark/[id]" options={{ headerTransparent: true, title: '' }} />
+            <Stack.Screen name="run" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="activity/[id]" options={{ title: '' }} />
+            <Stack.Screen name="replay/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+            <Stack.Screen name="share" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="summit/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false }} />
+            <Stack.Screen name="import" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen
+              name="checkpoint/[lid]/[idx]"
+              options={{ presentation: 'formSheet', sheetAllowedDetents: [0.7, 1], sheetGrabberVisible: true, headerShown: false }}
+            />
+            <Stack.Screen
+              name="streak"
+              options={{ presentation: 'formSheet', sheetAllowedDetents: [0.62, 1], sheetGrabberVisible: true, headerShown: false }}
+            />
+            <Stack.Screen name="achievements" options={{ title: 'Conquistas', headerLargeTitle: true }} />
+            <Stack.Screen name="postcards" options={{ title: 'Cartões-postais', headerLargeTitle: true }} />
+            <Stack.Screen name="stats" options={{ title: 'Estatísticas', headerLargeTitle: true }} />
+            <Stack.Screen name="settings" options={{ title: 'Ajustes', headerLargeTitle: true }} />
+            <Stack.Screen name="challenge" options={{ presentation: 'modal', headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!onboarded}>
+            <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />
+          </Stack.Protected>
+        </Stack>
+        <ToastHost />
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }

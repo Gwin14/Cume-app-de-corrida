@@ -1,0 +1,49 @@
+/**
+ * Pulls workouts from Apple Health / Health Connect (or demo data in Expo Go)
+ * and runs them through the reward engine.
+ */
+import { commitActivities, type Reward } from '@/domain/engine';
+import { useActivities } from '@/store/activities';
+import { useGame } from '@/store/game';
+import { useProfile } from '@/store/profile';
+
+import { dedupe, healthProvider, nativeHealthProvider } from './health';
+
+export type SyncResult = { imported: number; rewards: Reward[]; ids: string[]; error?: string };
+
+let running = false;
+
+export async function syncHealth(opts: { interactive?: boolean; demo?: boolean } = {}): Promise<SyncResult> {
+  if (running) return { imported: 0, rewards: [], ids: [] };
+  running = true;
+  try {
+    const p = useProfile.getState();
+    const prov = opts.demo ? healthProvider() : nativeHealthProvider() ?? (opts.interactive ? healthProvider() : null);
+    if (!prov) return { imported: 0, rewards: [], ids: [], error: 'Indisponível neste ambiente' };
+    if (!(await prov.available())) return { imported: 0, rewards: [], ids: [], error: `${prov.name} não está disponível neste aparelho` };
+    if (opts.interactive) {
+      const ok = await prov.requestAccess();
+      if (!ok) return { imported: 0, rewards: [], ids: [], error: 'Permissão não concedida' };
+    }
+    const since = p.health.lastSync && !opts.demo ? new Date(p.health.lastSync - 2 * 86400000) : new Date(Date.now() - 21 * 86400000);
+    const list = await prov.fetchWorkouts(since);
+    const fresh = dedupe(list, useActivities.getState().items);
+    const res = commitActivities(fresh);
+    if (!opts.demo) useProfile.getState().set({ health: { ...useProfile.getState().health, enabled: true, lastSync: Date.now() } });
+    if (fresh.length) useGame.getState().bump('imports', fresh.length);
+    return { imported: fresh.length, ...res };
+  } catch (e) {
+    if (__DEV__) console.warn('[cume] health sync failed', e);
+    return { imported: 0, rewards: [], ids: [], error: 'Não foi possível sincronizar agora' };
+  } finally {
+    running = false;
+  }
+}
+
+/** Background-ish sync on app open/foreground — native providers only, throttled. */
+export async function autoSync() {
+  const p = useProfile.getState();
+  if (!p.health.enabled || !nativeHealthProvider()) return null;
+  if (p.health.lastSync && Date.now() - p.health.lastSync < 15 * 60000) return null;
+  return syncHealth();
+}
