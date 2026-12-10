@@ -20,10 +20,10 @@ export default function ProfileStep() {
   const goal = useProfile((s) => s.goal);
   const set = useProfile((s) => s.set);
   return (
-    <Shell step={1} title="Vamos montar sua expedição" subtitle="Duas perguntas rápidas para personalizar tudo." onNext={() => router.push('/onboarding/rhythm')}>
+    <Shell step={1} title="Vamos montar sua *expedição*" subtitle="Duas perguntas rápidas para personalizar tudo." onNext={() => router.push('/onboarding/rhythm')}>
       <View style={{ gap: space.s }}>
-        <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs }}>
-          COMO PODEMOS TE CHAMAR?
+        <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs }}>
+          Como podemos te chamar?
         </Txt>
         <TextInput
           defaultValue={name}
@@ -35,18 +35,20 @@ export default function ProfileStep() {
           returnKeyType="done"
           textContentType="givenName"
           style={{
-            ...typeScale.body,
+            ...typeScale.title3,
             color: c.label,
             backgroundColor: c.card,
             borderRadius: radius.tile,
             borderCurve: 'continuous',
+            borderWidth: 1,
+            borderColor: c.hairline,
             paddingHorizontal: space.l,
-            height: 52,
+            height: 60,
           }}
         />
       </View>
-      <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
-        QUAL É O SEU OBJETIVO?
+      <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
+        Qual é o seu objetivo?
       </Txt>
       {GOALS.map((g) => (
         <Choice key={g.id} icon={g.icon} title={g.title} subtitle={g.subtitle} selected={goal === g.id} onPress={() => set({ goal: g.id })} />

@@ -355,7 +355,7 @@ class Tracker {
             foregroundService: {
               notificationTitle: 'Cume · atividade em andamento',
               notificationBody: 'Registrando sua rota.',
-              notificationColor: '#FF5A1F',
+              notificationColor: '#D4FF3A',
             },
           });
           this.bgActive = true;

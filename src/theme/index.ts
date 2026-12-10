@@ -1,13 +1,12 @@
-import { useColorScheme } from 'react-native';
 import { Easing } from 'react-native-reanimated';
 
-import { dark, light, type Palette } from './tokens';
+import { dark, type Palette } from './tokens';
 
 export * from './tokens';
 
+/** Cume is dark-only — one palette everywhere. */
 export function useColors(): Palette {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? dark : light;
+  return dark;
 }
 
 /** Strong ease-out — built-in curves are too weak for entrances. */

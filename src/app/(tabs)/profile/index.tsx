@@ -1,13 +1,15 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { ScreenHeader } from '@/components/app/ScreenHeader';
+import { ArcGauge, DotMatrix } from '@/components/charts/Data';
 import { Badge } from '@/components/game/Badge';
 import { LandmarkTile } from '@/components/landmark/LandmarkTile';
-import { Card, Divider, Group, Icon, ListRow, PressableScale, ProgressBar, SectionHeader, Txt } from '@/components/ui';
+import { ArrowButton, Card, DotGrid, Divider, Glow, Group, Kicker, ListRow, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
 import { getLandmark, LANDMARKS } from '@/data/landmarks';
 import { heightEquivalent } from '@/domain/compare';
-import { distLabel, duration, durationWords, meters, num } from '@/domain/format';
+import { addDays, dayKey, distanceValue, distUnit, duration, durationWords, meters, num } from '@/domain/format';
 import { ACHIEVEMENTS, lifetimeAltitude, personalRecords, rankFor } from '@/domain/gamification';
 import { totals } from '@/domain/stats';
 import { nativeHealthName } from '@/services/health';
@@ -15,7 +17,15 @@ import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
-import { space, useColors } from '@/theme';
+import { radius, space, useColors } from '@/theme';
+
+/** 0..1 — how many of the last 28 days had movement, against the user's own plan. */
+function consistency(items: { startedAt: number }[], daysPerWeek: number) {
+  const today = dayKey();
+  const from = addDays(today, -27);
+  const days = new Set(items.map((a) => dayKey(a.startedAt)).filter((k) => k >= from && k <= today));
+  return Math.min(1, days.size / Math.max(1, daysPerWeek * 4));
+}
 
 export default function ProfileScreen() {
   const c = useColors();
@@ -30,63 +40,66 @@ export default function ProfileScreen() {
   const alt = useMemo(() => lifetimeAltitude(items, p.scale), [items, p.scale]);
   const rank = rankFor(alt);
   const t = useMemo(() => totals(items), [items]);
+  const score = useMemo(() => consistency(items, p.daysPerWeek), [items, p.daysPerWeek]);
   const prs = useMemo(() => personalRecords(items.filter((a) => a.type === 'run' || a.type === 'treadmill')), [items]);
   const unlocked = ACHIEVEMENTS.filter((a) => achievements[a.id]).sort((a, b) => achievements[b.id] - achievements[a.id]);
   const preview = [...unlocked, ...ACHIEVEMENTS.filter((a) => !achievements[a.id])].slice(0, 4);
+  const inner = width - space.l * 2;
+  const tileW = (inner - space.m) / 2;
 
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title: p.name || 'Você',
-          headerRight: () => (
-            <PressableScale onPress={() => router.push('/settings')} hitSlop={10} scaleTo={0.9} accessibilityLabel="Ajustes" style={{ padding: 6 }}>
-              <Icon name="gear" size={20} color={c.accent} />
-            </PressableScale>
-          ),
-        }}
+    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 120, gap: space.xl }} showsVerticalScrollIndicator={false}>
+      <ScreenHeader
+        kicker={`Nível ${rank.level} · ${p.name || 'Você'}`}
+        title={`Você é\n*${rank.title}*`}
+        right={<ArrowButton icon="gear" variant="glass" accessibilityLabel="Ajustes" onPress={() => router.push('/settings')} />}
       />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, paddingBottom: 120, gap: space.xl }}>
-        {/* rank */}
-        <Card style={{ gap: space.m, backgroundColor: c.night }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.2 }}>
-              NÍVEL {rank.level}
-            </Txt>
-            <Icon name="mountain" size={18} color={c.accent} />
-          </View>
-          <Txt variant="title1" tone="white">
-            {rank.title}
+
+      <View style={{ paddingHorizontal: space.l, gap: space.xl }}>
+        {/* altitude */}
+        <View style={{ borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.card, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, padding: space.l + 2, gap: space.m }}>
+          <DotGrid gap={14} opacity={0.1} />
+          <Glow size={inner * 1.1} opacity={0.18} style={{ right: -inner * 0.45, top: -inner * 0.55 }} />
+          <Kicker>Altitude acumulada</Kicker>
+          <Stat value={num(alt)} unit="m" size="XL" />
+          <Txt variant="footnote" tone="secondary">
+            Isso equivale a {heightEquivalent(alt)}.
           </Txt>
-          <View>
-            <Txt variant="title3" tone="white" tabular>
-              {meters(alt, p.units)} acumulados
-            </Txt>
-            <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.6)' }}>
-              Isso equivale a {heightEquivalent(alt)}.
+          <ProgressBar value={rank.progress} height={5} track="rgba(255,255,255,0.1)" />
+          <Txt variant="label" tone="tertiary">
+            {rank.next ? `Faltam ${meters(rank.next.min - alt, p.units)} para ${rank.next.title}` : 'Topo dos níveis'}
+          </Txt>
+        </View>
+
+        {/* consistency + activity map */}
+        <Card style={{ gap: space.l, alignItems: 'center' }}>
+          <View style={{ alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Kicker>Constância · 28 dias</Kicker>
+            <Txt variant="label" tone="tertiary">
+              Meta {p.daysPerWeek}×/sem
             </Txt>
           </View>
-          <ProgressBar value={rank.progress} track="rgba(255,255,255,0.14)" />
-          <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.6)' }}>
-            {rank.next ? `Faltam ${meters(rank.next.min - alt, p.units)} para ${rank.next.title}` : 'Você chegou ao topo dos níveis.'}
-          </Txt>
+          <ArcGauge value={score} size={Math.min(260, inner - 40)} caption={score >= 0.8 ? 'Imparável' : score >= 0.5 ? 'No ritmo' : 'Aquecendo'} />
+          <View style={{ alignSelf: 'stretch', gap: space.s }}>
+            <Txt variant="label" tone="tertiary">
+              Últimas 16 semanas
+            </Txt>
+            <DotMatrix items={items} width={inner - (space.l + 2) * 2} />
+          </View>
         </Card>
 
         {/* totals */}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
-          {[
-            ['Distância', distLabel(t.m, p.units, 0)],
-            ['Atividades', num(t.n)],
-            ['Tempo', durationWords(t.sec)],
-            ['Melhor sequência', `${best} ${best === 1 ? 'dia' : 'dias'}`],
-          ].map(([k, v]) => (
-            <Card key={k} style={{ width: (width - space.l * 2 - space.m) / 2, gap: 2 }}>
-              <Txt variant="caption" tone="secondary">
-                {k}
-              </Txt>
-              <Txt variant="title3" tabular numberOfLines={1}>
-                {v}
-              </Txt>
+          {(
+            [
+              ['Distância', num(distanceValue(t.m, p.units)), distUnit(p.units)],
+              ['Atividades', num(t.n), ''],
+              ['Tempo', durationWords(t.sec) || '0 min', ''],
+              ['Melhor sequência', String(best), best === 1 ? 'dia' : 'dias'],
+            ] as const
+          ).map(([k, v, u]) => (
+            <Card key={k} style={{ width: tileW }}>
+              <Stat label={k} value={v} unit={u || undefined} size="M" />
             </Card>
           ))}
         </View>
@@ -98,7 +111,7 @@ export default function ProfileScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.m }}>
               {[...conquered].reverse().map((id) => {
                 const l = getLandmark(id);
-                return l ? <LandmarkTile key={id} landmark={l} width={132} height={168} done onPress={() => router.push(`/landmark/${id}`)} /> : null;
+                return l ? <LandmarkTile key={id} landmark={l} width={140} height={184} done onPress={() => router.push(`/landmark/${id}`)} /> : null;
               })}
             </ScrollView>
           ) : (
@@ -112,11 +125,11 @@ export default function ProfileScreen() {
 
         {/* achievements */}
         <View style={{ gap: space.m }}>
-          <SectionHeader title="Conquistas" action={`${unlocked.length}/${ACHIEVEMENTS.length}`} onAction={() => router.push('/achievements')} />
+          <SectionHeader title="Medalhas" action={`${unlocked.length}/${ACHIEVEMENTS.length}`} onAction={() => router.push('/achievements')} />
           <Card onPress={() => router.push('/achievements')}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               {preview.map((a) => (
-                <Badge key={a.id} a={a} unlocked={!!achievements[a.id]} size={56} />
+                <Badge key={a.id} a={a} unlocked={!!achievements[a.id]} size={58} />
               ))}
             </View>
           </Card>
@@ -124,13 +137,15 @@ export default function ProfileScreen() {
 
         {/* records */}
         <View style={{ gap: space.m }}>
-          <SectionHeader title="Recordes pessoais" action="Estatísticas" onAction={() => router.push('/stats')} />
+          <SectionHeader title="Recordes" action="Estatísticas" onAction={() => router.push('/stats')} />
           <Card padded={false}>
             {prs.map((r, i) => (
               <View key={r.key}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: space.l }}>
-                  <Txt variant="body">{r.label}</Txt>
-                  <Txt variant="body" weight="600" tabular tone={r.timeSec ? 'label' : 'tertiary'}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space.l }}>
+                  <Txt variant="label" tone="secondary">
+                    {r.label}
+                  </Txt>
+                  <Txt variant="statS" tone={r.timeSec ? 'label' : 'tertiary'}>
                     {r.timeSec ? duration(r.timeSec) : '—'}
                   </Txt>
                 </View>
@@ -149,7 +164,7 @@ export default function ProfileScreen() {
           <Divider inset={58} />
           <ListRow icon="gear" title="Ajustes" chevron onPress={() => router.push('/settings')} />
         </Group>
-      </ScrollView>
-    </>
+      </View>
+    </ScrollView>
   );
 }

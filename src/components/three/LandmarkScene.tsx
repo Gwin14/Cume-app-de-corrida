@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import type { Landmark } from '@/domain/types';
 import { useColors } from '@/theme';
 import { buildLandmark, type Built } from '@/three/builders';
-import { makeUniforms, skyMaterial, type SceneUniforms } from '@/three/materials';
+import { makeUniforms, noir, skyMaterial, type SceneUniforms } from '@/three/materials';
 
 import { LandmarkArt } from './LandmarkArt';
 
@@ -99,8 +99,8 @@ export function LandmarkScene({
   const skyTop = sky?.[0];
   const skyBottom = sky?.[1];
   const skyColors = useMemo<[string, string]>(
-    () => (skyTop && skyBottom ? [skyTop, skyBottom] : c.scheme === 'dark' ? ['#05070A', '#1A212C'] : ['#E7F0F8', '#FBF1E7']),
-    [skyTop, skyBottom, c.scheme],
+    () => (skyTop && skyBottom ? [skyTop, skyBottom] : ['#000000', '#111111']),
+    [skyTop, skyBottom],
   );
   const skyRef = useRef(skyColors);
   const target = Math.max(0, Math.min(1, progress));
@@ -168,6 +168,7 @@ export function LandmarkScene({
       r.built.dispose();
     }
     r.built = buildLandmark(l, r.u, c.accent);
+    noir(r.built.root, c.accent);
     r.scene.add(r.built.root);
     r.az = r.built.frame.az;
     r.elev = r.built.frame.elev;
@@ -203,11 +204,11 @@ export function LandmarkScene({
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(FOV, w / h, 0.02, 120);
       if (shiftY) camera.setViewOffset(w, h, 0, -h * shiftY, w, h);
-      scene.add(new THREE.HemisphereLight('#FFFFFF', '#8C7B6B', 1.55));
-      const sun = new THREE.DirectionalLight('#FFE6CC', 2.5);
+      scene.add(new THREE.HemisphereLight('#FFFFFF', '#4A4A4A', 1.45));
+      const sun = new THREE.DirectionalLight('#FFFFFF', 2.9);
       sun.position.set(3, 5, 2.2);
       scene.add(sun);
-      const fill = new THREE.DirectionalLight('#BFD6FF', 0.65);
+      const fill = new THREE.DirectionalLight('#D9D9D9', 0.55);
       fill.position.set(-3, 1.6, -2.5);
       scene.add(fill);
       const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), skyMaterial(skyRef.current[0], skyRef.current[1]));

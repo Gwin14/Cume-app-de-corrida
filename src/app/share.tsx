@@ -12,8 +12,10 @@ import { captureRef } from 'react-native-view-shot';
 import { RouteThumb } from '@/components/activity/RouteThumb';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Button, Chip, Icon, PressableScale, Txt } from '@/components/ui';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Button, Chip, DotGrid, Icon, Kicker, PressableScale, Scribble, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
+import { landmarkPhoto } from '@/data/photos';
 import { noteShare } from '@/domain/engine';
 import { distLabel, duration, meters, pace, paceUnit, shortDate } from '@/domain/format';
 import type { Activity, Landmark } from '@/domain/types';
@@ -25,7 +27,7 @@ import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
 type Template = 'journey' | 'route' | 'sticker';
-type Bg = 'night' | 'accent' | 'light' | 'photo';
+type Bg = 'night' | 'accent' | 'landmark' | 'photo';
 type Format = 'story' | 'post' | 'square';
 const RATIO: Record<Format, number> = { story: 16 / 9, post: 5 / 4, square: 1 };
 const FORMAT_LABEL: Record<Format, string> = { story: 'Story', post: 'Post', square: 'Quadrado' };
@@ -85,21 +87,23 @@ function useCardData(): CardData | null {
 
 function ShareCard({ data, template, bg, photo, w, h }: { data: CardData; template: Template; bg: Bg; photo: string | null; w: number; h: number }) {
   const c = useColors();
-  const dark = bg !== 'light';
-  const fg = dark ? '#FFFFFF' : '#101318';
-  const sub = dark ? 'rgba(255,255,255,0.7)' : 'rgba(16,19,24,0.6)';
-  const background = template === 'sticker' ? 'transparent' : bg === 'night' ? c.night : bg === 'accent' ? c.accent : bg === 'light' ? '#F4EFE9' : '#000000';
+  const volt = bg === 'accent';
+  const fg = volt ? c.onAccent : '#FFFFFF';
+  const sub = volt ? 'rgba(10,10,10,0.62)' : 'rgba(255,255,255,0.62)';
+  const hi = volt ? c.onAccent : c.accent;
+  const background = template === 'sticker' ? 'transparent' : volt ? c.accent : '#050505';
   const pad = w * 0.075;
   const art = data.landmark;
   const tall = h / w > 1.4;
+  const bgPhoto = bg === 'photo' && photo ? { uri: photo } : bg === 'landmark' && art ? landmarkPhoto(art) : null;
   const stats = (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-      {data.stats.map(([k, v]) => (
-        <View key={k} style={{ gap: 2, flexShrink: 1 }}>
-          <Txt style={{ color: sub, fontSize: w * 0.032, fontWeight: '600' }} numberOfLines={1}>
+    <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: volt ? 'rgba(10,10,10,0.18)' : 'rgba(255,255,255,0.18)', paddingTop: w * 0.035 }}>
+      {data.stats.map(([k, v], i) => (
+        <View key={k} style={{ flex: 1, gap: w * 0.01, paddingLeft: i ? w * 0.03 : 0 }}>
+          <Txt mono weight="500" style={{ color: sub, fontSize: w * 0.026, letterSpacing: 1, textTransform: 'uppercase' }} numberOfLines={1}>
             {k}
           </Txt>
-          <Txt style={{ color: fg, fontSize: w * 0.058, fontWeight: '700', fontVariant: ['tabular-nums'] }} numberOfLines={1} adjustsFontSizeToFit>
+          <Txt mono weight="700" style={{ color: fg, fontSize: w * 0.05, letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>
             {v}
           </Txt>
         </View>
@@ -107,72 +111,86 @@ function ShareCard({ data, template, bg, photo, w, h }: { data: CardData; templa
     </View>
   );
   const brand = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <Icon name="mountain" size={w * 0.045} color={bg === 'accent' ? '#FFFFFF' : c.accent} />
-      <Txt style={{ color: fg, fontSize: w * 0.04, fontWeight: '800', letterSpacing: 2 }}>CUME</Txt>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: w * 0.015 }}>
+        <View style={{ width: w * 0.05, height: w * 0.05, borderRadius: w * 0.025, backgroundColor: hi, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="mountain" size={w * 0.028} color={volt ? c.accent : c.onAccent} />
+        </View>
+        <Txt weight="900" style={{ color: fg, fontSize: w * 0.042, letterSpacing: -0.5 }}>
+          cume
+        </Txt>
+      </View>
+      <Txt mono weight="500" style={{ color: sub, fontSize: w * 0.026, letterSpacing: 1 }} numberOfLines={1}>
+        {data.kicker}
+      </Txt>
     </View>
   );
 
   if (template === 'sticker') {
     return (
       <View style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center', gap: w * 0.04 }}>
-        {art ? <LandmarkArt landmark={art} progress={data.progress} height={h * 0.3} width={w * 0.7} base="rgba(255,255,255,0.35)" done={c.accent} /> : null}
-        <Txt style={{ color: '#FFFFFF', fontSize: w * 0.085, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 8 }} numberOfLines={2}>
+        {art ? <LandmarkArt landmark={art} progress={data.progress} height={h * 0.3} width={w * 0.7} base="rgba(255,255,255,0.4)" done={c.accent} /> : null}
+        <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * 0.09, letterSpacing: -2, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 8 }} numberOfLines={2}>
           {data.headline}
         </Txt>
         <View style={{ flexDirection: 'row', gap: w * 0.06 }}>
           {data.stats.map(([k, v]) => (
             <View key={k} style={{ alignItems: 'center' }}>
-              <Txt style={{ color: '#FFFFFF', fontSize: w * 0.06, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 6 }} numberOfLines={1}>
+              <Txt mono weight="700" style={{ color: '#FFFFFF', fontSize: w * 0.055, textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 6 }} numberOfLines={1}>
                 {v}
               </Txt>
-              <Txt style={{ color: 'rgba(255,255,255,0.85)', fontSize: w * 0.032, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 6 }}>{k}</Txt>
+              <Txt mono style={{ color: 'rgba(255,255,255,0.85)', fontSize: w * 0.026, letterSpacing: 1, textTransform: 'uppercase', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 6 }}>{k}</Txt>
             </View>
           ))}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon name="mountain" size={w * 0.045} color="#FFFFFF" />
-          <Txt style={{ color: '#FFFFFF', fontSize: w * 0.04, fontWeight: '800', letterSpacing: 2 }}>CUME</Txt>
+          <Icon name="mountain" size={w * 0.04} color={c.accent} />
+          <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * 0.04 }}>
+            cume
+          </Txt>
         </View>
       </View>
     );
   }
 
+  const showRoute = !!data.activity?.route && data.activity.route.length > 4 && (template === 'route' || !art);
   return (
     <View style={{ width: w, height: h, backgroundColor: background, overflow: 'hidden' }}>
-      {bg === 'photo' && photo ? (
+      {bgPhoto ? (
         <>
-          <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.32)' }]} />
+          <Image source={bgPhoto} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0.05)', 'rgba(0,0,0,0.85)']} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
         </>
-      ) : null}
+      ) : (
+        <DotGrid gap={w * 0.045} opacity={volt ? 0.14 : 0.1} color={volt ? '#000000' : '#FFFFFF'} />
+      )}
       <View style={{ flex: 1, padding: pad, justifyContent: 'space-between' }}>
-        <View style={{ gap: w * 0.015 }}>
+        <View style={{ gap: w * 0.02 }}>
           {brand}
-          <Txt style={{ color: bg === 'accent' ? 'rgba(255,255,255,0.85)' : c.accent, fontSize: w * 0.034, fontWeight: '700', letterSpacing: 1.4, marginTop: w * 0.04 }} numberOfLines={1}>
-            {data.kicker}
-          </Txt>
-          <Txt style={{ color: fg, fontSize: w * (tall ? 0.1 : 0.085), fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={2} adjustsFontSizeToFit>
-            {data.headline}
-          </Txt>
+          <View style={{ marginTop: w * 0.05 }}>
+            <Txt weight="900" style={{ color: fg, fontSize: w * (tall ? 0.12 : 0.1), lineHeight: w * (tall ? 0.12 : 0.1), letterSpacing: -w * 0.004 }} numberOfLines={3} adjustsFontSizeToFit>
+              {data.headline}
+            </Txt>
+            <View style={{ marginTop: -w * 0.01 }}>
+              <Scribble kind="swoosh" width={w * 0.5} height={w * 0.08} color={hi} stroke={w * 0.012} delay={0} duration={0} />
+            </View>
+          </View>
         </View>
         <View style={{ alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-          {data.activity?.route && data.activity.route.length > 4 && (template === 'route' || !art) ? (
-            <RouteThumb route={data.activity.route} width={w - pad * 2} height={h * (tall ? 0.42 : 0.34)} color={bg === 'accent' ? '#FFFFFF' : c.accent} stroke={w * 0.014} />
+          {bgPhoto && !showRoute ? null : showRoute ? (
+            <RouteThumb route={data.activity!.route!} width={w - pad * 2} height={h * (tall ? 0.4 : 0.32)} color={hi} stroke={w * 0.014} />
           ) : art ? (
-            <LandmarkArt
-              landmark={art}
-              progress={data.progress}
-              height={h * (tall ? 0.36 : 0.32)}
-              width={w - pad * 2}
-              base={dark ? 'rgba(255,255,255,0.16)' : 'rgba(16,19,24,0.12)'}
-              done={bg === 'accent' ? '#FFFFFF' : c.accent}
-            />
+            <LandmarkArt landmark={art} progress={data.progress} height={h * (tall ? 0.36 : 0.32)} width={w - pad * 2} base={volt ? 'rgba(10,10,10,0.14)' : 'rgba(255,255,255,0.16)'} done={hi} />
           ) : (
             <Icon name={data.activity ? TYPE_ICON[data.activity.type] : 'run'} size={w * 0.3} color={fg} />
           )}
         </View>
-        {stats}
+        <View style={{ gap: w * 0.03 }}>
+          <Txt variant="script" style={{ color: hi, fontSize: w * 0.06, lineHeight: w * 0.07, transform: [{ rotate: '-4deg' }], alignSelf: 'flex-start' }}>
+            {data.progress >= 1 ? 'topo conquistado!' : 'mais perto do topo'}
+          </Txt>
+          {stats}
+        </View>
       </View>
     </View>
   );
@@ -256,25 +274,25 @@ export default function ShareScreen() {
     { id: 'sticker', label: 'Adesivo', icon: 'sticker' },
   ];
   const bgs: { id: Bg; label: string }[] = [
-    { id: 'night', label: 'Noite' },
-    { id: 'accent', label: 'Laranja' },
-    { id: 'light', label: 'Claro' },
+    { id: 'night', label: 'Noir' },
+    { id: 'accent', label: 'Volt' },
+    ...(data.landmark ? [{ id: 'landmark' as const, label: 'Cume' }] : []),
     { id: 'photo', label: photo ? 'Sua foto' : 'Foto…' },
   ];
 
   return (
     <View style={{ flex: 1, backgroundColor: c.groupedBackground }}>
       <View style={{ paddingTop: space.l, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center' }}>
-        <Txt variant="headline" style={{ flex: 1 }} align="center">
-          Compartilhar
-        </Txt>
+        <View style={{ flex: 1 }}>
+          <Kicker>Compartilhar</Kicker>
+        </View>
         <PressableScale
           onPress={() => router.back()}
           accessibilityLabel="Fechar"
           scaleTo={0.9}
-          style={{ position: 'absolute', right: space.l, top: space.l - 4, width: 32, height: 32, borderRadius: 16, backgroundColor: c.tertiaryFill, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="close" size={12} color={c.secondaryLabel} weight="bold" />
+          <Icon name="close" size={13} color={c.label} weight="bold" />
         </PressableScale>
       </View>
 
@@ -286,8 +304,9 @@ export default function ShareScreen() {
             borderRadius: radius.card,
             borderCurve: 'continuous',
             overflow: 'hidden',
-            boxShadow: '0 8px 30px rgba(0,0,0,0.18)',
-            backgroundColor: template === 'sticker' ? (photo ? '#000' : '#5A6270') : undefined,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: c.hairline,
+            backgroundColor: template === 'sticker' ? (photo ? '#000' : '#3A3A3A') : undefined,
           }}
         >
           {template === 'sticker' && photo ? <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
@@ -324,8 +343,15 @@ export default function ShareScreen() {
           </ScrollView>
         )}
         <View style={{ flexDirection: 'row', gap: space.m, paddingHorizontal: space.l, marginTop: space.xs }}>
-          <Button label="Salvar" icon="download" variant="secondary" style={{ flex: 1 }} loading={busy === 'save'} onPress={save} />
-          <Button label="Compartilhar" icon="share" style={{ flex: 1.4 }} loading={busy === 'share'} onPress={share} />
+          <PressableScale
+            onPress={save}
+            disabled={busy != null}
+            accessibilityLabel="Salvar na galeria"
+            style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', opacity: busy === 'save' ? 0.5 : 1 }}
+          >
+            <Icon name="download" size={20} color="#FFFFFF" />
+          </PressableScale>
+          <Button label="Compartilhar" arrow style={{ flex: 1 }} loading={busy === 'share'} onPress={share} />
         </View>
       </View>
     </View>

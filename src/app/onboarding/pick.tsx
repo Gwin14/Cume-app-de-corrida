@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LandmarkTile } from '@/components/landmark/LandmarkTile';
 import { Shell } from '@/components/onboarding/Shell';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Chip, Txt } from '@/components/ui';
+import { Chip, Photo, Stat, Txt } from '@/components/ui';
 import { LANDMARKS } from '@/data/landmarks';
+import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
 import { meters, num } from '@/domain/format';
 import { difficulty, etaLabel, isVertical, journeyKm, recommendFirst } from '@/domain/journey';
 import { useProfile } from '@/store/profile';
@@ -33,51 +34,45 @@ export default function PickStep() {
   return (
     <Shell
       step={5}
-      title="Sua primeira conquista"
+      title="Sua primeira *conquista*"
       subtitle="Escolhemos um cume que dá pra alcançar em cerca de uma semana no seu ritmo."
       cta={`Escalar ${sel.name}`}
       onNext={() => router.push({ pathname: '/onboarding/reveal', params: { id: sel.id } })}
     >
-      <View style={{ borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.night, overflow: 'hidden', padding: space.l, gap: space.m }}>
-        <View style={{ alignItems: 'center', height: 170, justifyContent: 'flex-end' }}>
-          <LandmarkArt landmark={sel} height={150} width={heroW - space.l * 2} base="#2A313C" />
-        </View>
-        <View style={{ gap: space.xs }}>
-          {sel.id === rec.id ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Chip label="Recomendado pra você" icon="star" tone="accent" />
-            </View>
-          ) : null}
-          <Txt variant="title2" tone="white">
-            {sel.name}
-          </Txt>
-          <Txt variant="subhead" style={{ color: 'rgba(255,255,255,0.7)' }}>
-            {sel.place} · {meters(sel.total)}
-          </Txt>
-        </View>
-        <View style={{ flexDirection: 'row', gap: space.l }}>
-          {[
-            ['Jornada', `${num(km, km < 10 ? 1 : 0)} km`],
-            ['No seu ritmo', etaLabel(km, weeklyKm)],
-            ['Nível', difficulty(sel, scale).label],
-          ].map(([k, v]) => (
-            <View key={k} style={{ gap: 2 }}>
-              <Txt variant="caption" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                {k}
-              </Txt>
-              <Txt variant="headline" tone="white" tabular>
-                {v}
-              </Txt>
-            </View>
-          ))}
+      <View style={{ height: heroW * 1.08, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.card }}>
+        <Photo source={landmarkPhoto(sel)} style={StyleSheet.absoluteFill} fade={0.95} fadeFrom={0.25} />
+        {!hasLandmarkPhoto(sel.id) ? (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: space.xxxl, alignItems: 'center' }}>
+            <LandmarkArt landmark={sel} height={heroW * 0.46} width={heroW * 0.8} base="rgba(255,255,255,0.85)" />
+          </View>
+        ) : null}
+        {sel.id === rec.id ? (
+          <View style={{ position: 'absolute', top: space.l, left: space.l, flexDirection: 'row' }}>
+            <Chip label="Recomendado pra você" icon="star" selected />
+          </View>
+        ) : null}
+        <View style={{ position: 'absolute', left: space.l, right: space.l, bottom: space.l, gap: space.m }}>
+          <View style={{ gap: 2 }}>
+            <Txt variant="largeTitle" tone="white">
+              {sel.name}
+            </Txt>
+            <Txt variant="subhead" style={{ color: 'rgba(255,255,255,0.7)' }}>
+              {sel.place} · {meters(sel.total)}
+            </Txt>
+          </View>
+          <View style={{ flexDirection: 'row', gap: space.xl }}>
+            <Stat label="Jornada" value={num(km, km < 10 ? 1 : 0)} unit="km" size="S" />
+            <Stat label="No seu ritmo" value={etaLabel(km, weeklyKm)} size="S" />
+            <Stat label="Nível" value={difficulty(sel, scale).label} size="S" />
+          </View>
         </View>
       </View>
-      <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
-        OU ESCOLHA OUTRO DESAFIO
+      <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
+        Ou escolha outro desafio
       </Txt>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.xl }} contentContainerStyle={{ paddingHorizontal: space.xl, gap: space.m }}>
         {[rec, ...others].map((l) => (
-          <LandmarkTile key={l.id} landmark={l} width={138} height={176} selected={l.id === id} caption={etaLabel(journeyKm(l, scale), weeklyKm)} onPress={() => setId(l.id)} />
+          <LandmarkTile key={l.id} landmark={l} width={140} height={184} selected={l.id === id} caption={etaLabel(journeyKm(l, scale), weeklyKm)} onPress={() => setId(l.id)} />
         ))}
       </ScrollView>
     </Shell>

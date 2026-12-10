@@ -87,7 +87,7 @@ export function rgb(hex: string): THREE.Vector3 {
 }
 
 /** Unlit dashed trail with progress (done = accent, solid). */
-export function pathMaterial(u: SceneUniforms, accent: string, todo = '#FFF7EC', dashes = 90) {
+export function pathMaterial(u: SceneUniforms, accent: string, todo = '#FFFFFF', dashes = 90) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: true,
@@ -115,7 +115,7 @@ export function pathMaterial(u: SceneUniforms, accent: string, todo = '#FFF7EC',
         float dash = step(0.42, fract(vT * ${f(dashes)}));
         vec3 c = mix(uTodo, uDone, done);
         float glow = 1.0 - smoothstep(0.0, 0.012, abs(vT - uPathT));
-        c = mix(c, vec3(1.0, 0.85, 0.7), glow * 0.6 * step(0.0005, uPathT));
+        c = mix(c, vec3(0.97, 1.0, 0.86), glow * 0.6 * step(0.0005, uPathT));
         float a = mix(0.82 * dash, 1.0, done);
         if (a < 0.05) discard;
         gl_FragColor = vec4(c, a);
@@ -166,5 +166,45 @@ export function shadowMaterial(strength = 0.28) {
         float a = (1.0 - smoothstep(0.35, 1.0, r)) * uS;
         gl_FragColor = vec4(0.0, 0.0, 0.0, a);
       }`,
+  });
+}
+
+/**
+ * "Noir" pass: every surface of a built landmark becomes greyscale clay so the
+ * only colour left in the scene is the accent (progress, trail, flag).
+ * Shader materials (sky, trail) are left alone.
+ */
+export function noir(root: THREE.Object3D, accent: string) {
+  const acc = new THREE.Color(accent);
+  const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // lift the darks a little and keep highlights bright — reads like white clay
+  const tone = (l: number) => 0.16 + 0.84 * Math.pow(Math.min(1, l * 1.08), 0.9);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.geometry) return;
+    const g = m.geometry as THREE.BufferGeometry;
+    const col = g.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (col && !g.userData.noir) {
+      for (let i = 0; i < col.count; i++) {
+        const l = tone(lum(col.getX(i), col.getY(i), col.getZ(i)));
+        col.setXYZ(i, l, l, l);
+      }
+      col.needsUpdate = true;
+      g.userData.noir = true;
+    }
+    const mats = (Array.isArray(m.material) ? m.material : [m.material]) as THREE.Material[];
+    for (const mat of mats) {
+      if (!mat || (mat as THREE.ShaderMaterial).isShaderMaterial || mat.userData.noir) continue;
+      const cm = mat as THREE.MeshStandardMaterial;
+      if (cm.color && !cm.color.equals(acc)) {
+        const l = tone(lum(cm.color.r, cm.color.g, cm.color.b));
+        cm.color.setRGB(l, l, l);
+      }
+      if (cm.emissive) {
+        const l = lum(cm.emissive.r, cm.emissive.g, cm.emissive.b);
+        cm.emissive.setRGB(l, l, l);
+      }
+      mat.userData.noir = true;
+    }
   });
 }

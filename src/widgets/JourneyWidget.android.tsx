@@ -4,13 +4,12 @@ import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
 import type { JourneyWidgetProps } from './JourneyWidget';
 
-const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
+const JourneyWidgetView = (p: JourneyWidgetProps, _env: WidgetEnvironment) => {
   'widget';
-  const accent = '#FF5A1F';
-  const dark = env.colorScheme === 'dark';
-  const bg = dark ? '#16191F' : '#FFFFFF';
-  const fg = dark ? '#FFFFFF' : '#000000';
-  const secondary = dark ? '#9BA1AB' : '#6B7079';
+  const accent = '#D4FF3A';
+  const bg = '#0A0A0A';
+  const fg = '#FFFFFF';
+  const secondary = '#8E8E8E';
   const pct = `${Math.round(Math.max(0, Math.min(1, p.progress)) * 100)}%`;
   if (p.empty) {
     return (

@@ -1,10 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Alert, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LandmarkScene } from '@/components/three/LandmarkScene';
-import { Button, Card, Icon, PressableScale, ProgressBar, SectionHeader, Txt } from '@/components/ui';
+import { LandmarkArt } from '@/components/three/LandmarkArt';
+import { Annotation, ArrowButton, Button, Card, DotGrid, Icon, Kicker, Photo, PressableScale, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
 import { getLandmark, KIND_LABEL } from '@/data/landmarks';
+import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
 import { startJourney } from '@/domain/engine';
 import { meters, num, pct, shortDate } from '@/domain/format';
 import { difficulty, etaLabel, isVertical, journeyKm, kmForUnits, nextCheckpointIndex } from '@/domain/journey';
@@ -42,7 +44,8 @@ export default function LandmarkDetail() {
   const km = journeyKm(l, scale);
   const remainingKm = kmForUnits(l.total - progress, l, scale);
   const ni = nextCheckpointIndex(l, progress);
-  const sky: [string, string] = c.scheme === 'dark' ? ['#000000', '#141A23'] : ['#F2F2F7', '#FBEEE3'];
+  const heroH = Math.min(height * 0.62, width * 1.3);
+  const sceneH = Math.min(420, width * 0.95);
   const vertical = isVertical(l);
 
   const begin = () => {
@@ -67,41 +70,58 @@ export default function LandmarkDetail() {
   return (
     <View style={{ flex: 1, backgroundColor: c.groupedBackground }}>
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ paddingBottom: insets.bottom + 110 }} showsVerticalScrollIndicator={false}>
-        <LandmarkScene landmark={l} progress={done ? 1 : frac} height={Math.min(height * 0.58, width * 1.25)} sky={sky} shiftY={0.06} />
-        <View style={{ paddingHorizontal: space.l, gap: space.xl, marginTop: -space.xl }}>
-          <View style={{ gap: space.xs }}>
-            <Txt variant="caption" tone="accent" weight="700" style={{ letterSpacing: 1.2 }}>
-              {KIND_LABEL[l.kind].toUpperCase()} · {l.place.toUpperCase()}
-            </Txt>
-            <Txt variant="largeTitle">{l.name}</Txt>
-            <Txt variant="body" tone="secondary">
-              {l.blurb}
+        <Photo source={landmarkPhoto(l)} style={{ height: heroH }} fade={1} fadeFrom={0.35} top={0.55}>
+          {!hasLandmarkPhoto(l.id) ? (
+            <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 60, alignItems: 'center' }}>
+              <LandmarkArt landmark={l} progress={done ? 1 : frac} height={heroH * 0.45} width={width * 0.8} base="rgba(255,255,255,0.85)" />
+            </View>
+          ) : null}
+          <View style={{ position: 'absolute', top: insets.top + 56, right: space.l, alignItems: 'flex-end' }}>
+            <Annotation rotate={-6}>{vertical ? `${meters(l.total, units)} de pura subida` : `${meters(l.total, units)} de travessia`}</Annotation>
+          </View>
+          <View style={{ position: 'absolute', left: space.l, right: space.l, bottom: space.l, gap: space.s }}>
+            <Kicker>
+              {KIND_LABEL[l.kind]} · {l.place}
+            </Kicker>
+            <Txt variant="hero" numberOfLines={3}>
+              {l.name}
             </Txt>
           </View>
+        </Photo>
+        <View style={{ paddingHorizontal: space.l, gap: space.xl, marginTop: space.s }}>
+          <Txt variant="body" tone="secondary">
+            {l.blurb}
+          </Txt>
 
-          <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.l, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.separator, paddingVertical: space.l }}>
             {[
               [vertical ? 'Altura' : 'Distância', meters(l.total, units)],
               ['Jornada', `${num(km, km < 10 ? 1 : 0)} km`],
-              ['No seu ritmo', etaLabel(km, weeklyKm)],
+              ['Seu ritmo', etaLabel(km, weeklyKm)],
               ['Nível', difficulty(l, scale).label],
-            ].map(([k, v]) => (
-              <View key={k} style={{ gap: 2, flexShrink: 1 }}>
-                <Txt variant="caption" tone="secondary" numberOfLines={1}>
-                  {k}
-                </Txt>
-                <Txt variant="headline" tabular numberOfLines={1}>
-                  {v}
-                </Txt>
+            ].map(([k, v], i) => (
+              <View key={k} style={{ width: '50%', paddingLeft: i % 2 ? space.m : 0, borderLeftWidth: i % 2 ? StyleSheet.hairlineWidth : 0, borderColor: c.separator }}>
+                <Stat label={k} value={v} size="M" />
               </View>
             ))}
-          </Card>
+          </View>
+
+          <View style={{ height: sceneH, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#0D0D0D', borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
+            <DotGrid gap={16} opacity={0.08} />
+            <LandmarkScene landmark={l} progress={done ? 1 : frac} height={sceneH} sky={['#000000', '#0D0D0D']} shiftY={0.04} style={{ position: 'absolute', top: 0, left: 0, right: 0 }} />
+            <View pointerEvents="none" style={{ position: 'absolute', top: space.l, left: space.l }}>
+              <Kicker>Modelo 3D · arraste para girar</Kicker>
+            </View>
+          </View>
 
           {jp && progress > 0 ? (
             <Card style={{ gap: space.m }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Txt variant="headline">{done ? `Conquistado em ${shortDate(jp.completedAt!)}` : isCurrent ? 'Sua subida' : 'Jornada pausada'}</Txt>
-                <Txt variant="headline" tone="accent" tabular>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                <View style={{ gap: 4 }}>
+                  <Txt variant="label" tone="tertiary">{done ? `Conquistado em ${shortDate(jp.completedAt!)}` : isCurrent ? 'Sua subida' : 'Jornada pausada'}</Txt>
+                  <Txt variant="statL">{meters(done ? l.total : progress, units)}</Txt>
+                </View>
+                <Txt variant="statM" tone="accent">
                   {pct(done ? 1 : frac)}
                 </Txt>
               </View>
@@ -145,7 +165,7 @@ export default function LandmarkDetail() {
                           justifyContent: 'center',
                         }}
                       >
-                        {reached ? <Icon name="check" size={10} color="#FFFFFF" weight="bold" /> : null}
+                        {reached ? <Icon name="check" size={10} color={c.onAccent} weight="bold" /> : null}
                       </View>
                       {!last ? <View style={{ flex: 1, width: 2, backgroundColor: reached ? c.accent : c.gray5, marginTop: 2 }} /> : null}
                     </View>
@@ -154,7 +174,7 @@ export default function LandmarkDetail() {
                         <Txt variant="headline" style={{ flexShrink: 1 }} tone={reached || isNext ? 'label' : 'secondary'}>
                           {cp.name}
                         </Txt>
-                        <Txt variant="subhead" tone={isNext ? 'accent' : 'secondary'} tabular numberOfLines={1} style={{ flexShrink: 0 }}>
+                        <Txt variant="statS" tone={isNext ? 'accent' : 'secondary'} numberOfLines={1} style={{ flexShrink: 0, fontSize: 14 }}>
                           {meters(cp.at, units)}
                         </Txt>
                       </View>
@@ -173,7 +193,9 @@ export default function LandmarkDetail() {
             <SectionHeader title="Você sabia?" />
             {l.facts.map((f, i) => (
               <Card key={i} style={{ flexDirection: 'row', gap: space.m }}>
-                <Icon name="bulb" size={18} color={c.accent} />
+                <Txt variant="statS" tone="accent">
+                  {String(i + 1).padStart(2, '0')}
+                </Txt>
                 <Txt variant="callout" style={{ flex: 1 }}>
                   {f}
                 </Txt>
@@ -183,8 +205,8 @@ export default function LandmarkDetail() {
 
           <Card style={{ gap: space.m }} onPress={() => shareChallenge(l, 30)}>
             <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
-              <View style={{ width: 44, height: 44, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="swords" size={20} color={c.accent} />
+              <View style={{ width: 48, height: 48, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="swords" size={20} color={c.onAccent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Txt variant="headline">Desafie um amigo</Txt>
@@ -192,7 +214,7 @@ export default function LandmarkDetail() {
                   Envie um link: quem chega primeiro ao topo em 30 dias?
                 </Txt>
               </View>
-              <Icon name="share" size={18} color={c.accent} />
+              <ArrowButton size={36} variant="glass" />
             </View>
           </Card>
         </View>
@@ -200,11 +222,11 @@ export default function LandmarkDetail() {
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.groupedBackground }}>
         {isCurrent ? (
-          <Button label="Continuar subindo" icon="play" onPress={() => router.push('/run/setup')} />
+          <Button label="Continuar subindo" arrow onPress={() => router.push('/run/setup')} />
         ) : done ? (
           <Button label="Subir de novo" icon="repeat" variant="secondary" onPress={begin} />
         ) : (
-          <Button label={jp && progress > 0 ? 'Retomar esta jornada' : 'Começar esta jornada'} icon="flag" haptic="medium" onPress={begin} />
+          <Button label={jp && progress > 0 ? 'Retomar esta jornada' : 'Começar esta jornada'} arrow haptic="medium" onPress={begin} />
         )}
       </View>
     </View>

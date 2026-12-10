@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LandmarkScene } from '@/components/three/LandmarkScene';
-import { Button, Icon, PressableScale, Txt } from '@/components/ui';
+import { AccentTitle, Annotation, Button, Icon, Kicker, PressableScale, Txt } from '@/components/ui';
 import { getLandmark, LANDMARK_BY_ID } from '@/data/landmarks';
 import { startJourney } from '@/domain/engine';
 import { meters, num, plural } from '@/domain/format';
@@ -58,7 +58,7 @@ export default function Reveal() {
         landmark={l}
         progress={0}
         height={height * 0.66}
-        sky={['#06080C', c.night]}
+        sky={['#000000', '#101010']}
         style={{ marginTop: insets.top }}
         onFilled={() => setReady(true)}
       />
@@ -74,27 +74,27 @@ export default function Reveal() {
           width: 36,
           height: 36,
           borderRadius: 18,
-          backgroundColor: 'rgba(255,255,255,0.14)',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.2)',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
         <Icon name="chevronLeft" size={16} color="#FFFFFF" />
       </PressableScale>
+      <Animated.View entering={FadeIn.duration(500).delay(1400)} pointerEvents="none" style={{ position: 'absolute', top: insets.top + height * 0.08, right: space.xl }}>
+        <Annotation rotate={-7}>o topo é seu</Annotation>
+      </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l), gap: space.xl }}>
         <Animated.View entering={FadeInDown.duration(600).delay(700)} style={{ gap: space.s }}>
-          <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.6 }}>
-            {(name ? `${name}, ` : '').toUpperCase()}SUA EXPEDIÇÃO COMEÇA AQUI
-          </Txt>
-          <Txt variant="title1" tone="white">
-            {l.name}
-          </Txt>
+          <Kicker tone="accent">{(name ? `${name}, s` : 'S') + 'ua expedição começa aqui'}</Kicker>
+          <AccentTitle text={`Rumo ao topo de\n*${l.name}*`} variant="hero" />
           <Txt variant="body" style={{ color: 'rgba(255,255,255,0.72)' }}>
             {meters(l.total)} até o topo · {num(journeyKm(l, scale), 1)} km de movimento. Cada atividade te leva mais alto.
           </Txt>
         </Animated.View>
         <Animated.View entering={FadeIn.duration(400).delay(ready ? 0 : 1100)}>
-          <Button label="Vamos subir" icon="arrowUp" haptic={false} onPress={go} />
+          <Button label="Vamos subir" haptic={false} arrow onPress={go} />
         </Animated.View>
       </View>
     </View>

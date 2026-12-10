@@ -1,45 +1,60 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LandmarkScene } from '@/components/three/LandmarkScene';
-import { Button, Txt } from '@/components/ui';
-import { LANDMARK_BY_ID } from '@/data/landmarks';
+import { AccentTitle, Annotation, Button, Kicker, Photo, Scribble, Stat, Txt } from '@/components/ui';
+import { LANDMARKS } from '@/data/landmarks';
+import { PHOTOS } from '@/data/photos';
 import { space, useColors } from '@/theme';
 
-/** Welcome — immersive, always night. */
+/** Welcome — full-bleed B&W photography, one volt word, a hand-drawn promise. */
 export default function Welcome() {
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const photoH = height * 0.74;
   return (
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
-      <LandmarkScene
-        landmark={LANDMARK_BY_ID.everest}
-        progress={0.62}
-        from={0}
-        height={height * 0.6}
-        sky={['#06080C', c.night]}
-        zoom={0.92}
-        style={{ marginTop: insets.top }}
-      />
-      <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l), gap: space.xl }}>
-        <Animated.View entering={FadeInDown.duration(500).delay(250)} style={{ gap: space.s }}>
-          <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 2 }}>
-            CUME
-          </Txt>
-          <Txt variant="largeTitle" tone="white">
-            Transforme cada passo em altitude.
-          </Txt>
+      <Photo source={PHOTOS.heroRidge} style={[StyleSheet.absoluteFill, { height: photoH }]} fade={1} fadeFrom={0.45} top={0.5} />
+
+      {/* hand-drawn note pointing at the runner on the ridge */}
+      <Animated.View entering={FadeIn.duration(500).delay(900)} style={{ position: 'absolute', top: photoH * 0.2, right: space.l, alignItems: 'flex-end' }}>
+        <Annotation rotate={-8} size={30}>
+          o topo é logo ali
+        </Annotation>
+      </Animated.View>
+      <Scribble kind="arrow" width={width * 0.42} height={70} stroke={4} delay={1100} duration={700} style={{ position: 'absolute', top: photoH * 0.2 + 34, right: width * 0.2, transform: [{ scaleX: -1 }] }} />
+
+      <View style={{ position: 'absolute', top: insets.top + space.m, left: space.xl, right: space.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Txt variant="title3" tone="white" style={{ letterSpacing: 2 }}>
+          CUME
+        </Txt>
+        <Kicker tone="white">Corra · caminhe · escale</Kicker>
+      </View>
+
+      <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l), gap: space.xxl }}>
+        <Animated.View entering={FadeInDown.duration(600).delay(200)} style={{ gap: space.m }}>
+          <View>
+            <AccentTitle text={'Cada passo\nvira *altitude.*'} variant="display" />
+            <Scribble kind="swoosh" width={width * 0.62} height={34} stroke={5} delay={700} style={{ marginTop: -6, marginLeft: width * 0.18 }} />
+          </View>
           <Txt variant="body" style={{ color: 'rgba(255,255,255,0.7)' }}>
-            Corra ou caminhe e escale montanhas, arranha-céus e monumentos reais — no seu ritmo.
+            Corra ou caminhe e suba montanhas, arranha-céus e monumentos reais — no seu ritmo.
           </Txt>
         </Animated.View>
-        <Animated.View entering={FadeInDown.duration(500).delay(380)}>
-          <Button label="Começar" haptic="medium" onPress={() => router.push('/onboarding/profile')} />
+        <Animated.View entering={FadeInDown.duration(600).delay(380)} style={{ flexDirection: 'row', gap: space.xl }}>
+          <Stat label="Cumes reais" value={String(LANDMARKS.length)} size="S" />
+          <Stat label="Everest" value="8.849" unit="m" size="S" />
+          <Stat label="Contas" value="0" size="S" />
+        </Animated.View>
+        <Animated.View entering={FadeInDown.duration(600).delay(520)} style={{ gap: space.s }}>
+          <Button label="Começar" haptic="medium" arrow onPress={() => router.push('/onboarding/profile')} />
+          <Txt variant="caption" tone="tertiary" align="center">
+            Sem cadastro. Seus dados ficam no aparelho.
+          </Txt>
         </Animated.View>
       </View>
     </View>

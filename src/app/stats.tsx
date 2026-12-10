@@ -77,17 +77,17 @@ export default function StatsScreen() {
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View>
-            <Txt variant="caption" tone="secondary">
+            <Txt variant="label" tone="tertiary">
               {range === 0 ? 'ESTA SEMANA' : 'ESTE MÊS'}
             </Txt>
-            <Txt variant="title1" tabular>
+            <Txt variant="statL">
               {distLabel(cur.m, units, 1)}
             </Txt>
           </View>
           {prev.m > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name={delta >= 0 ? 'arrowUp' : 'arrowUpRight'} size={12} color={delta >= 0 ? c.accent : c.secondaryLabel} />
-              <Txt variant="subhead" tone={delta >= 0 ? 'accent' : 'secondary'} tabular>
+              <Txt variant="statS" tone={delta >= 0 ? 'accent' : 'secondary'} style={{ fontSize: 13 }}>
                 {delta >= 0 ? '+' : ''}
                 {Math.round(delta * 100)}% vs. {range === 0 ? 'semana passada' : 'mês passado'}
               </Txt>
@@ -134,10 +134,10 @@ export default function StatsScreen() {
               ['Atividades', num(all.n)],
             ].map(([k, v]) => (
               <View key={k} style={{ gap: 2 }}>
-                <Txt variant="caption" tone="secondary">
+                <Txt variant="label" tone="tertiary">
                   {k}
                 </Txt>
-                <Txt variant="title3" tabular>
+                <Txt variant="statM">
                   {v}
                 </Txt>
               </View>
@@ -187,12 +187,12 @@ export default function StatsScreen() {
                 <View style={{ flex: 1 }}>
                   <Txt variant="body">{r.label}</Txt>
                   {r.date ? (
-                    <Txt variant="caption" tone="secondary">
+                    <Txt variant="label" tone="tertiary">
                       {shortDate(r.date)}
                     </Txt>
                   ) : null}
                 </View>
-                <Txt variant="body" weight="600" tabular tone={r.timeSec ? 'label' : 'tertiary'}>
+                <Txt variant="statS" tone={r.timeSec ? 'label' : 'tertiary'}>
                   {r.timeSec ? duration(r.timeSec) : '—'}
                 </Txt>
               </View>

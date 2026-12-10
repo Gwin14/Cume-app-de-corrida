@@ -1,10 +1,19 @@
 import '@/services/locationTask';
 
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { Caveat_700Bold } from '@expo-google-fonts/caveat';
+import { GeistMono_400Regular, GeistMono_500Medium, GeistMono_700Bold } from '@expo-google-fonts/geist-mono';
+import {
+  InterTight_600SemiBold,
+  InterTight_700Bold,
+  InterTight_800ExtraBold,
+  InterTight_900Black,
+} from '@expo-google-fonts/inter-tight';
+import { useFonts } from 'expo-font';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo } from 'react';
-import { Appearance, AppState, useColorScheme } from 'react-native';
+import { useEffect } from 'react';
+import { Appearance, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ToastHost } from '@/components/app/ToastHost';
@@ -18,7 +27,7 @@ import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
-import { dark, light } from '@/theme';
+import { dark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 SplashScreen.setOptions({ fade: true, duration: 280 });
@@ -54,15 +63,34 @@ async function onAppOpen() {
   rescheduleReminders();
 }
 
-export default function RootLayout() {
-  const hydrated = useHydrated();
-  const onboarded = useProfile((s) => s.onboarded);
-  const appearance = useProfile((s) => s.appearance);
-  const scheme = useColorScheme();
+const theme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: dark.accent,
+    background: dark.groupedBackground,
+    card: dark.background,
+    text: dark.label,
+    border: dark.hairline,
+  },
+};
 
-  useEffect(() => {
-    if (process.env.EXPO_OS !== 'web') Appearance.setColorScheme(appearance === 'system' ? 'unspecified' : appearance);
-  }, [appearance]);
+if (process.env.EXPO_OS !== 'web') Appearance.setColorScheme('dark');
+
+export default function RootLayout() {
+  const stores = useHydrated();
+  const [fontsLoaded, fontError] = useFonts({
+    InterTight_600SemiBold,
+    InterTight_700Bold,
+    InterTight_800ExtraBold,
+    InterTight_900Black,
+    GeistMono_400Regular,
+    GeistMono_500Medium,
+    GeistMono_700Bold,
+    Caveat_700Bold,
+  });
+  const hydrated = stores && (fontsLoaded || !!fontError);
+  const onboarded = useProfile((s) => s.onboarded);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -80,21 +108,21 @@ export default function RootLayout() {
     };
   }, [hydrated, onboarded]);
 
-  const theme = useMemo(() => {
-    const p = scheme === 'dark' ? dark : light;
-    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
-    return {
-      ...base,
-      colors: { ...base.colors, primary: p.accent, background: p.groupedBackground, card: p.background, text: p.label, border: p.separator },
-    };
-  }, [scheme]);
-
   if (!hydrated) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={theme}>
-        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack
+          screenOptions={{
+            headerBackButtonDisplayMode: 'minimal',
+            headerTintColor: dark.label,
+            headerTitleStyle: { fontFamily: 'InterTight_700Bold' },
+            headerLargeTitleStyle: { fontFamily: 'InterTight_800ExtraBold' },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: dark.groupedBackground },
+          }}
+        >
           <Stack.Protected guard={onboarded}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="landmark/[id]" options={{ headerTransparent: true, title: '' }} />
@@ -123,7 +151,7 @@ export default function RootLayout() {
           </Stack.Protected>
         </Stack>
         <ToastHost />
-        <StatusBar style="auto" />
+        <StatusBar style="light" />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

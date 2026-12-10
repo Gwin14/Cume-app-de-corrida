@@ -23,8 +23,7 @@ export function Card({
   const c = useColors();
   const s = [
     styles.card,
-    { backgroundColor: c.card, padding: padded ? space.l : 0 },
-    c.scheme === 'light' ? styles.lightEdge : null,
+    { backgroundColor: c.card, padding: padded ? space.l + 2 : 0, borderColor: c.hairline },
     style,
   ];
   if (onPress) {
@@ -50,14 +49,15 @@ export function SectionHeader({
 }) {
   return (
     <View style={[styles.sectionHeader, style]}>
-      <Txt variant="title3" accessibilityRole="header">
+      <Txt variant="title2" accessibilityRole="header">
         {title}
       </Txt>
       {action ? (
-        <PressableScale onPress={onAction} hitSlop={12} scaleTo={0.94}>
-          <Txt variant="subhead" tone="accent" weight="600">
+        <PressableScale onPress={onAction} hitSlop={12} scaleTo={0.94} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Txt variant="label" tone="secondary">
             {action}
           </Txt>
+          <Icon name="arrowUpRight" size={11} color="rgba(255,255,255,0.62)" weight="bold" />
         </PressableScale>
       ) : null}
     </View>
@@ -83,9 +83,10 @@ export function Chip({
     : tone === 'accent'
       ? c.accentSoft
       : tone === 'onDark'
-        ? 'rgba(255,255,255,0.14)'
-        : c.tertiaryFill;
+        ? 'rgba(10,10,10,0.55)'
+        : 'transparent';
   const fg = selected ? c.onAccent : tone === 'accent' ? c.accent : tone === 'onDark' ? '#fff' : c.label;
+  const border = selected || tone === 'accent' ? 'transparent' : 'rgba(255,255,255,0.18)';
   const content = (
     <>
       {icon ? <Icon name={icon} size={13} color={fg} /> : null}
@@ -94,13 +95,13 @@ export function Chip({
       </Txt>
     </>
   );
-  if (!onPress) return <View style={[styles.chip, { backgroundColor: bg }]}>{content}</View>;
+  if (!onPress) return <View style={[styles.chip, { backgroundColor: bg, borderColor: border }]}>{content}</View>;
   return (
     <PressableScale
       onPress={onPress}
       haptic="selection"
       accessibilityState={{ selected }}
-      style={[styles.chip, { backgroundColor: bg }]}>
+      style={[styles.chip, { backgroundColor: bg, borderColor: border }]}>
       {content}
     </PressableScale>
   );
@@ -112,11 +113,11 @@ export function Group({ children, footer, header }: { children: ReactNode; foote
   return (
     <View style={{ gap: space.s }}>
       {header ? (
-        <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.l, textTransform: 'uppercase' }}>
+        <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
           {header}
         </Txt>
       ) : null}
-      <View style={[styles.group, { backgroundColor: c.card }]}>{children}</View>
+      <View style={[styles.group, { backgroundColor: c.card, borderColor: c.hairline }]}>{children}</View>
       {footer ? (
         <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.l }}>
           {footer}
@@ -163,13 +164,11 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.card,
     borderCurve: 'continuous',
-  },
-  lightEdge: {
-    boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)',
+    borderWidth: StyleSheet.hairlineWidth,
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space.xs,
   },
@@ -177,14 +176,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs + 2,
-    height: 32,
-    paddingHorizontal: space.m,
+    height: 36,
+    paddingHorizontal: space.l,
     borderRadius: radius.pill,
     borderCurve: 'continuous',
+    borderWidth: 1,
   },
   group: {
     borderRadius: radius.card,
     borderCurve: 'continuous',
     overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
   },
 });

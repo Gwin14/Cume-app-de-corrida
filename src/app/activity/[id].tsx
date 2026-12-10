@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Alert, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { RouteMap } from '@/components/activity/RouteMap';
 import { SOURCE_LABEL, TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
@@ -82,7 +82,7 @@ export default function ActivityDetail() {
       />
       <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 60 }}>
         {hasRoute ? (
-          <View style={{ height: 260, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden' }}>
+          <View style={{ height: 260, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
             <RouteMap route={a.route!} style={{ flex: 1 }} />
           </View>
         ) : null}
@@ -102,10 +102,10 @@ export default function ActivityDetail() {
         <Card style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m, rowGap: space.l }}>
           {cells.map(([k, v]) => (
             <View key={k} style={{ width: cellW, gap: 2 }}>
-              <Txt variant="caption" tone="secondary" numberOfLines={1}>
+              <Txt variant="label" tone="tertiary" numberOfLines={1}>
                 {k}
               </Txt>
-              <Txt variant="title3" tabular numberOfLines={1} adjustsFontSizeToFit selectable>
+              <Txt variant="statM" numberOfLines={1} adjustsFontSizeToFit selectable>
                 {v}
               </Txt>
             </View>
@@ -124,7 +124,7 @@ export default function ActivityDetail() {
                 key={x.label}
                 onPress={x.go}
                 accessibilityLabel={x.label}
-                style={{ flex: 1, alignItems: 'center', gap: space.s, paddingVertical: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.card }}
+                style={{ flex: 1, alignItems: 'center', gap: space.s, paddingVertical: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.card, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
               >
                 <Icon name={x.icon} size={20} color={c.accent} />
                 <Txt variant="footnote" weight="600">
@@ -136,7 +136,7 @@ export default function ActivityDetail() {
 
         {l && a.credit > 0 ? (
           <Card onPress={() => router.push(`/landmark/${l.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.l, backgroundColor: c.night }}>
-            <LandmarkArt landmark={l} progress={1} height={64} width={72} base="#2A313C" />
+            <LandmarkArt landmark={l} progress={1} height={64} width={72} base="#2A2A2A" />
             <View style={{ flex: 1 }}>
               <Txt variant="caption" style={{ color: 'rgba(255,255,255,0.6)' }}>
                 CONTRIBUIÇÃO PARA A JORNADA
@@ -175,13 +175,13 @@ export default function ActivityDetail() {
             <SectionHeader title="Parciais" />
             <Card style={{ gap: space.m }}>
               <View style={{ flexDirection: 'row' }}>
-                <Txt variant="caption" tone="secondary" style={{ width: 36 }}>
+                <Txt variant="label" tone="tertiary" style={{ width: 36 }}>
                   {units === 'imperial' ? 'MI' : 'KM'}
                 </Txt>
-                <Txt variant="caption" tone="secondary" style={{ flex: 1 }}>
+                <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
                   RITMO
                 </Txt>
-                <Txt variant="caption" tone="secondary" style={{ width: 52, textAlign: 'right' }}>
+                <Txt variant="label" tone="tertiary" style={{ width: 52, textAlign: 'right' }}>
                   ELEV.
                 </Txt>
               </View>
@@ -190,19 +190,19 @@ export default function ActivityDetail() {
                 const isBest = Math.abs(ratio - 1) < 1e-6;
                 return (
                   <View key={s.index} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Txt variant="subhead" tabular style={{ width: 36 }}>
+                    <Txt mono variant="subhead" style={{ width: 36 }}>
                       {s.meters < 950 ? `${(s.meters / 1000).toFixed(1).replace('.', ',')}` : s.index}
                     </Txt>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s }}>
                       <View style={{ flex: 1, height: 22, justifyContent: 'center' }}>
                         <View style={{ width: `${Math.max(12, ratio * 100)}%`, height: 22, borderRadius: radius.tag, backgroundColor: isBest ? c.accent : c.accentSoft, justifyContent: 'center', paddingHorizontal: space.s }}>
-                          <Txt variant="caption" weight="700" tabular style={{ color: isBest ? '#FFFFFF' : c.accent }}>
+                          <Txt mono variant="caption" weight="700" style={{ color: isBest ? c.onAccent : c.accent }}>
                             {pace(s.durationSec, s.meters, units)}
                           </Txt>
                         </View>
                       </View>
                     </View>
-                    <Txt variant="subhead" tone="secondary" tabular style={{ width: 52, textAlign: 'right' }}>
+                    <Txt mono variant="subhead" tone="secondary" style={{ width: 52, textAlign: 'right' }}>
                       {Math.round(s.elevGainM)} m
                     </Txt>
                   </View>

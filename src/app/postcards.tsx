@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Button, IconTile, PressableScale, Txt } from '@/components/ui';
+import { Button, IconTile, Photo, PressableScale, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
+import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
 import { meters, shortDate } from '@/domain/format';
 import { useGame } from '@/store/game';
 import { useProfile } from '@/store/profile';
@@ -51,22 +52,31 @@ export default function PostcardsScreen() {
         <PressableScale
           key={p.key}
           onPress={() => router.push(`/checkpoint/${p.lid}/${p.idx}`)}
-          style={{ width: cell, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.night, overflow: 'hidden', padding: space.m, gap: space.s }}
+          style={{ width: cell, height: cell * 1.38, borderRadius: radius.tile + 4, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
         >
-          <View style={{ alignItems: 'center', height: cell * 0.62, justifyContent: 'flex-end' }}>
-            <LandmarkArt landmark={p.l} progress={p.cp.at / p.l.total} height={cell * 0.58} width={cell - space.m * 2} base="#2A313C" />
-          </View>
-          <View style={{ gap: 2 }}>
-            <Txt variant="caption2" style={{ color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
-              {p.l.name.toUpperCase()} · {meters(p.cp.at, units)}
-            </Txt>
-            <Txt variant="subhead" weight="600" tone="white" numberOfLines={2}>
-              {p.cp.name}
-            </Txt>
-            <Txt variant="caption2" style={{ color: 'rgba(255,255,255,0.45)' }}>
-              {shortDate(p.at)}
-            </Txt>
-          </View>
+          <Photo source={landmarkPhoto(p.l)} style={{ flex: 1 }} fade={0.95} fadeFrom={0.25} top={0}>
+            {!hasLandmarkPhoto(p.l.id) ? (
+              <View style={{ position: 'absolute', top: space.l, left: 0, right: 0, alignItems: 'center' }}>
+                <LandmarkArt landmark={p.l} progress={p.cp.at / p.l.total} height={cell * 0.6} width={cell - space.m * 2} base="rgba(255,255,255,0.8)" />
+              </View>
+            ) : null}
+            <View style={{ position: 'absolute', top: space.s, right: space.s, width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.accent, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-12deg' }] }}>
+              <Txt mono weight="700" style={{ color: c.accent, fontSize: 12 }}>
+                {String(p.idx + 1).padStart(2, '0')}
+              </Txt>
+            </View>
+            <View style={{ flex: 1, justifyContent: 'flex-end', padding: space.m, gap: 3 }}>
+              <Txt variant="label" style={{ color: 'rgba(255,255,255,0.62)', fontSize: 10 }} numberOfLines={1}>
+                {p.l.name} · {meters(p.cp.at, units)}
+              </Txt>
+              <Txt variant="headline" tone="white" numberOfLines={2}>
+                {p.cp.name}
+              </Txt>
+              <Txt variant="script" style={{ color: c.accent, fontSize: 18, lineHeight: 20 }}>
+                {shortDate(p.at)}
+              </Txt>
+            </View>
+          </Photo>
         </PressableScale>
       ))}
     </ScrollView>

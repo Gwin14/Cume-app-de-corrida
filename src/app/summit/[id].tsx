@@ -1,30 +1,30 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LandmarkScene } from '@/components/three/LandmarkScene';
-import { Button, Icon, PressableScale, Txt } from '@/components/ui';
+import { LandmarkArt } from '@/components/three/LandmarkArt';
+import { Annotation, Button, DotGrid, Glow, Icon, Kicker, Photo, PressableScale, Scribble, Stat, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
-import { daysBetween, dayKey, distLabel, durationWords, meters, shortDate } from '@/domain/format';
+import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
+import { daysBetween, dayKey, distanceValue, distUnit, durationWords, meters, num, shortDate } from '@/domain/format';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 
-const W60 = 'rgba(255,255,255,0.62)';
-
-/** Summit certificate: revisit any conquered landmark. */
+/** Summit certificate: a medal card for any conquered landmark. */
 export default function Summit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const units = useProfile((s) => s.units);
   const l = getLandmark(id);
   const jp = useJourney((s) => (id ? s.journeys[id] : undefined));
+  const conquered = useJourney((s) => s.conquered);
   const items = useActivities((s) => s.items);
   const acts = useMemo(() => items.filter((a) => a.landmarkId === id), [items, id]);
 
@@ -32,46 +32,85 @@ export default function Summit() {
   const m = acts.reduce((s, a) => s + a.distanceM, 0);
   const sec = acts.reduce((s, a) => s + a.durationSec, 0);
   const days = jp?.completedAt ? Math.max(1, daysBetween(dayKey(jp.startedAt), dayKey(jp.completedAt)) + 1) : 0;
+  const order = conquered.indexOf(l.id) + 1;
+  const heroH = Math.min(height * 0.56, width * 1.2);
+  const done = !!jp?.completedAt;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }} showsVerticalScrollIndicator={false}>
-        <LandmarkScene landmark={l} progress={jp?.completedAt ? 1 : (jp?.progress ?? 0) / l.total} height={Math.min(height * 0.55, 500)} sky={['#06080C', c.night]} autoRotate style={{ marginTop: insets.top }} />
-        <View style={{ paddingHorizontal: space.xl, gap: space.xl, alignItems: 'center', marginTop: -space.xxxl }}>
-          <Animated.View
-            entering={ZoomIn.springify().damping(12).delay(300)}
-            style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: '#5A2412' }}
-          >
-            <Icon name="flag" size={30} color="#FFFFFF" />
-          </Animated.View>
-          <Animated.View entering={FadeInDown.duration(500).delay(500)} style={{ alignItems: 'center', gap: space.xs }}>
-            <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 2 }}>
-              {jp?.completedAt ? `CONQUISTADO EM ${shortDate(jp.completedAt).toUpperCase()}` : 'EM ANDAMENTO'}
-            </Txt>
-            <Txt variant="largeTitle" tone="white" align="center">
+        <Photo source={landmarkPhoto(l)} style={{ height: heroH }} fade={1} fadeFrom={0.3} top={0.4}>
+          {!hasLandmarkPhoto(l.id) ? (
+            <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 50, alignItems: 'center' }}>
+              <LandmarkArt landmark={l} progress={done ? 1 : (jp?.progress ?? 0) / l.total} height={heroH * 0.45} width={width * 0.8} base="rgba(255,255,255,0.85)" />
+            </View>
+          ) : null}
+          <View style={{ position: 'absolute', left: space.xl, right: space.xl, bottom: space.l, gap: space.s }}>
+            <Kicker>{done ? 'Certificado de cume' : 'Em andamento'}</Kicker>
+            <Txt variant="hero" tone="white" numberOfLines={3}>
               {l.name}
             </Txt>
-            <Txt variant="body" style={{ color: W60 }} align="center">
+            <Txt variant="label" style={{ color: 'rgba(255,255,255,0.62)' }}>
               {l.place} · {meters(l.total, units)}
             </Txt>
-          </Animated.View>
-          <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ flexDirection: 'row', alignSelf: 'stretch', borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft, padding: space.l }}>
-            {[
-              ['Dias', days ? `${days}` : '—'],
-              ['Atividades', `${acts.length}`],
-              ['Distância', distLabel(m, units, 0)],
-              ['Tempo', sec ? durationWords(sec) : '—'],
-            ].map(([k, v]) => (
-              <View key={k} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-                <Txt variant="headline" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
-                  {v}
+          </View>
+        </Photo>
+
+        <View style={{ paddingHorizontal: space.l, marginTop: space.m }}>
+          <Animated.View
+            entering={FadeInDown.duration(500).delay(250)}
+            style={{ borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline, padding: space.l + 2, gap: space.l }}
+          >
+            <DotGrid gap={14} opacity={0.1} />
+            <Glow size={width} opacity={0.2} style={{ left: -width * 0.5, top: -width * 0.6 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
+              <Animated.View entering={ZoomIn.springify().damping(12).delay(450)} style={{ width: 104, height: 96, alignItems: 'center', justifyContent: 'center' }}>
+                {done ? (
+                  <View style={{ position: 'absolute' }}>
+                    <Scribble kind="circle" width={104} height={96} stroke={7} delay={900} />
+                  </View>
+                ) : null}
+                <View
+                  style={{
+                    width: 76,
+                    height: 76,
+                    borderRadius: 38,
+                    backgroundColor: done ? c.accent : 'transparent',
+                    borderWidth: done ? 6 : 1,
+                    borderColor: done ? 'rgba(212,255,58,0.28)' : 'rgba(255,255,255,0.2)',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    boxShadow: done ? '0 0 48px rgba(212,255,58,0.4)' : undefined,
+                  }}
+                >
+                  <Icon name="flag" size={28} color={done ? c.onAccent : c.gray2} />
+                </View>
+              </Animated.View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Txt variant="label" tone="tertiary">
+                  {done ? `Cume Nº ${String(order).padStart(2, '0')}` : 'Ainda subindo'}
                 </Txt>
-                <Txt variant="caption" style={{ color: W60 }}>
-                  {k}
+                <Txt variant="statM" tone={done ? 'accent' : 'white'}>
+                  {done ? shortDate(jp!.completedAt!) : `${Math.round(((jp?.progress ?? 0) / l.total) * 100)}%`}
                 </Txt>
+                {done ? <Annotation rotate={-3}>missão cumprida</Annotation> : null}
               </View>
-            ))}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.l, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.separator, paddingTop: space.l }}>
+              {(
+                [
+                  ['Dias', days ? `${days}` : '—', ''],
+                  ['Atividades', `${acts.length}`, ''],
+                  ['Distância', num(distanceValue(m, units), 0), distUnit(units)],
+                  ['Tempo', sec ? durationWords(sec) : '—', ''],
+                ] as const
+              ).map(([k, v, u]) => (
+                <View key={k} style={{ width: '50%' }}>
+                  <Stat label={k} value={v} unit={u || undefined} size="M" />
+                </View>
+              ))}
+            </View>
           </Animated.View>
         </View>
       </ScrollView>
@@ -79,13 +118,19 @@ export default function Summit() {
         onPress={() => router.back()}
         accessibilityLabel="Fechar"
         scaleTo={0.9}
-        style={{ position: 'absolute', top: insets.top + space.s, right: space.l, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}
+        style={{ position: 'absolute', top: insets.top + space.s, right: space.l, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
       </PressableScale>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: space.m, paddingHorizontal: space.xl, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.night }}>
-        <Button label="Compartilhar" icon="share" variant="onDark" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/share', params: { landmark: l.id } })} />
-        <Button label="Próximo cume" icon="flag" style={{ flex: 1 }} onPress={() => router.dismissTo('/summits')} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: space.m, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.night }}>
+        <PressableScale
+          onPress={() => router.push({ pathname: '/share', params: { landmark: l.id } })}
+          accessibilityLabel="Compartilhar"
+          style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Icon name="share" size={20} color="#FFFFFF" />
+        </PressableScale>
+        <Button label="Próximo cume" arrow style={{ flex: 1 }} onPress={() => router.dismissTo('/summits')} />
       </View>
     </View>
   );

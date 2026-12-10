@@ -37,7 +37,7 @@ export default function CheckpointSheet() {
           ) : null}
         </View>
         <View style={{ alignItems: 'center' }}>
-          <LandmarkArt landmark={l} progress={cp.at / l.total} height={150} width={width - space.xl * 4} base="#2A313C" />
+          <LandmarkArt landmark={l} progress={cp.at / l.total} height={150} width={width - space.xl * 4} base="#2A2A2A" />
         </View>
         <View style={{ gap: space.xs }}>
           <Txt variant="title2" tone="white">

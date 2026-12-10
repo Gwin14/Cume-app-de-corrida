@@ -129,8 +129,8 @@ export default function ImportScreen() {
           </Txt>
           <Source
             icon="health"
-            iconBg="rgba(255,59,48,0.12)"
-            iconColor="#FF3B30"
+           
+           
             title={nativeHealthName}
             subtitle={native ? 'Corridas, caminhadas e trilhas do relógio e de outros apps.' : isExpoGo ? 'Disponível no app instalado (build de desenvolvimento). No Expo Go, use os exemplos abaixo.' : 'Indisponível neste aparelho.'}
             onPress={() => fromHealth(false)}

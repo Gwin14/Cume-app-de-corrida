@@ -1,10 +1,10 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon, Txt } from '@/components/ui';
 import type { Achievement } from '@/domain/gamification';
 import { space, useColors } from '@/theme';
 
-/** Achievement medallion: accent ring when unlocked, quiet grey when locked. */
+/** Achievement medal: volt disc + halo when unlocked, an outlined ghost when locked. */
 export function Badge({ a, unlocked, size = 64, showTitle = true }: { a: Achievement; unlocked: boolean; size?: number; showTitle?: boolean }) {
   const c = useColors();
   return (
@@ -14,17 +14,29 @@ export function Badge({ a, unlocked, size = 64, showTitle = true }: { a: Achieve
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: unlocked ? c.accent : c.tertiaryFill,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: unlocked ? 4 : 0,
-          borderColor: unlocked ? (c.scheme === 'dark' ? '#5A2412' : '#FFD9C9') : 'transparent',
+          borderWidth: unlocked ? 1 : StyleSheet.hairlineWidth,
+          borderColor: unlocked ? 'rgba(212,255,58,0.35)' : 'rgba(255,255,255,0.2)',
+          borderStyle: unlocked ? 'solid' : 'dashed',
         }}
       >
-        <Icon name={unlocked ? a.icon : 'lock'} size={size * (unlocked ? 0.42 : 0.32)} color={unlocked ? '#FFFFFF' : c.gray2} />
+        <View
+          style={{
+            width: size - 10,
+            height: size - 10,
+            borderRadius: (size - 10) / 2,
+            backgroundColor: unlocked ? c.accent : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxShadow: unlocked ? '0 0 22px rgba(212,255,58,0.35)' : undefined,
+          }}
+        >
+          <Icon name={unlocked ? a.icon : 'lock'} size={size * (unlocked ? 0.4 : 0.28)} color={unlocked ? c.onAccent : c.gray2} />
+        </View>
       </View>
       {showTitle ? (
-        <Txt variant="caption" weight="600" align="center" numberOfLines={2} tone={unlocked ? 'label' : 'secondary'}>
+        <Txt variant="caption" weight="600" align="center" numberOfLines={2} tone={unlocked ? 'label' : 'tertiary'}>
           {a.title}
         </Txt>
       ) : null}

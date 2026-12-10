@@ -28,10 +28,9 @@ export type JourneyWidgetProps = {
 
 const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
   'widget';
-  const accent = '#FF5A1F';
-  const dark = env.colorScheme === 'dark';
-  const bg = dark ? '#16191F' : '#FFFFFF';
-  const secondary = dark ? '#9BA1AB' : '#6B7079';
+  const accent = '#D4FF3A';
+  const bg = '#0A0A0A';
+  const secondary = '#8E8E8E';
   const pct = `${Math.round(Math.max(0, Math.min(1, p.progress)) * 100)}%`;
   const url = 'cume://';
 
@@ -60,7 +59,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
       <VStack alignment="leading" spacing={6} modifiers={[containerBackground(bg, 'widget'), widgetURL(url)]}>
         <Image systemName="mountain.2.fill" color={accent} size={22} />
         <Spacer />
-        <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), foregroundStyle(dark ? '#FFFFFF' : '#000000')]}>
+        <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), foregroundStyle('#FFFFFF')]}>
           Escolha sua próxima jornada
         </Text>
         <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>Toque para abrir o Cume</Text>
@@ -77,7 +76,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
 
   const progressBlock = (
     <VStack alignment="leading" spacing={4}>
-      <Text modifiers={[font({ size: 34, weight: 'heavy', design: 'rounded' }), foregroundStyle(dark ? '#FFFFFF' : '#000000'), minimumScaleFactor(0.6)]}>
+      <Text modifiers={[font({ size: 34, weight: 'heavy', design: 'rounded' }), foregroundStyle('#FFFFFF'), minimumScaleFactor(0.6)]}>
         {pct}
       </Text>
       <ProgressView value={p.progress} modifiers={[tint(accent)]} />

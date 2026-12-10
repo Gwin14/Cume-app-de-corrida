@@ -1,12 +1,12 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
-import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Button, Card, Chip, Divider, Group, Icon, ListRow, PressableScale, Toggle, Txt } from '@/components/ui';
+import { AccentTitle, Button, Card, Chip, Divider, Group, Icon, Kicker, ListRow, Photo, PressableScale, Toggle, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
+import { activityPhoto, landmarkPhoto } from '@/data/photos';
 import { distLabel, duration, meters, relativeDay } from '@/domain/format';
 import { isVertical, nextCheckpointIndex } from '@/domain/journey';
 import type { ActivityType } from '@/domain/types';
@@ -80,49 +80,66 @@ export default function RunSetup() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.groupedBackground }}>
-      <View style={{ paddingTop: insets.top + space.s, paddingHorizontal: space.l, paddingBottom: space.s, flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+      <View style={{ paddingTop: insets.top + space.s, paddingHorizontal: space.l, paddingBottom: space.s, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Kicker>Nova atividade</Kicker>
         <PressableScale
           onPress={() => router.back()}
           accessibilityLabel="Fechar"
           hitSlop={10}
           scaleTo={0.9}
-          style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.tertiaryFill, alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name="close" size={14} color={c.secondaryLabel} weight="bold" />
+          <Icon name="close" size={14} color={c.label} weight="bold" />
         </PressableScale>
-        <Txt variant="headline" style={{ flex: 1 }} align="center">
-          Nova atividade
-        </Txt>
-        <View style={{ width: 36 }} />
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ padding: space.l, paddingTop: space.s, gap: space.xl, paddingBottom: 140 }} showsVerticalScrollIndicator={false}>
+        <AccentTitle text={'Bora\n*subir?*'} variant="hero" />
         {activeJourney ? (
-          <View style={{ borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.night, padding: space.l, flexDirection: 'row', gap: space.l, alignItems: 'center' }}>
-            <LandmarkArt landmark={activeJourney.l} progress={activeJourney.jp.progress / activeJourney.l.total} height={76} width={92} base="#2A313C" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1 }}>
-                RUMO AO TOPO
-              </Txt>
-              <Txt variant="headline" tone="white" numberOfLines={1}>
+          <Photo source={landmarkPhoto(activeJourney.l)} style={{ height: 150, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }} fade={0.95} fadeFrom={0} top={0}>
+            <View style={{ flex: 1, justifyContent: 'flex-end', padding: space.l, gap: 4 }}>
+              <Kicker>Rumo ao topo</Kicker>
+              <Txt variant="title2" numberOfLines={1}>
                 {activeJourney.l.name}
               </Txt>
-              <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.65)' }}>
+              <Txt variant="footnote" tone="secondary" numberOfLines={2}>
                 {perKm}
                 {next ? `. Próximo marco em ${meters(next.at - activeJourney.jp.progress, p.units)}.` : '.'}
               </Txt>
             </View>
-          </View>
+          </Photo>
         ) : null}
 
         <View style={{ gap: space.m }}>
-          <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs }}>
-            TIPO
+          <Txt variant="label" tone="tertiary">
+            Tipo
           </Txt>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
-            {TYPES.map((t) => (
-              <Chip key={t} label={TYPE_LABEL[t]} icon={TYPE_ICON[t]} selected={type === t} onPress={() => setType(t)} />
-            ))}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.m }}>
+            {TYPES.map((t) => {
+              const on = type === t;
+              return (
+                <PressableScale
+                  key={t}
+                  onPress={() => setType(t)}
+                  haptic="selection"
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={TYPE_LABEL[t]}
+                  style={{ width: 118, height: 150, borderRadius: radius.tile + 4, borderCurve: 'continuous', overflow: 'hidden', borderWidth: on ? 2.5 : StyleSheet.hairlineWidth, borderColor: on ? c.accent : c.hairline }}
+                >
+                  <Photo source={activityPhoto(t)} style={{ flex: 1 }} fade={0.9} fadeFrom={0.2} top={0} tint={on}>
+                    <View style={{ flex: 1, justifyContent: 'space-between', padding: space.m }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.accent : 'rgba(0,0,0,0.45)' }}>
+                        <Icon name={on ? 'check' : TYPE_ICON[t]} size={14} color={on ? c.onAccent : '#FFFFFF'} weight="bold" />
+                      </View>
+                      <Txt variant="headline" numberOfLines={1}>
+                        {TYPE_LABEL[t]}
+                      </Txt>
+                    </View>
+                  </Photo>
+                </PressableScale>
+              );
+            })}
           </ScrollView>
           {type === 'treadmill' ? (
             <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs }}>
@@ -136,8 +153,8 @@ export default function RunSetup() {
         </View>
 
         <View style={{ gap: space.m }}>
-          <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs }}>
-            OBJETIVO
+          <Txt variant="label" tone="tertiary">
+            Objetivo
           </Txt>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
             {MODES.map((m) => (
@@ -227,7 +244,7 @@ export default function RunSetup() {
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.groupedBackground }}>
-        <Button label="Iniciar" icon="play" haptic="medium" disabled={!canStart} onPress={start} />
+        <Button label="Iniciar" size="lg" arrow haptic="medium" disabled={!canStart} onPress={start} />
       </View>
     </View>
   );

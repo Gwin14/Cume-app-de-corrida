@@ -32,7 +32,7 @@ export const LandmarkArt = memo(function LandmarkArt({ landmark, progress = 0, h
   const vb = `${s.minX - px} ${-(s.maxY + py)} ${w + 2 * px} ${h + 2 * py}`;
   const boxW = width ?? (height * (w + 2 * px)) / (h + 2 * py);
 
-  const baseColor = base ?? (muted ? (c.scheme === 'dark' ? '#2A313C' : '#D9DEE5') : c.scheme === 'dark' ? '#3A3A3C' : '#D1D1D6');
+  const baseColor = base ?? (muted ? '#2A2A2A' : '#3A3A3A');
   const doneColor = done ?? c.accent;
   const pts = (arr: number[]) => {
     let out = '';

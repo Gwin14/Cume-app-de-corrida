@@ -40,7 +40,7 @@ export function ToastHost() {
             paddingRight: space.l,
             borderRadius: radius.pill,
             borderCurve: 'continuous',
-            backgroundColor: c.scheme === 'dark' ? '#2C2C2E' : '#FFFFFF',
+            backgroundColor: '#161616', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
             boxShadow: '0 8px 28px rgba(0,0,0,0.16)',
             maxWidth: 380,
           }}
@@ -55,7 +55,7 @@ export function ToastHost() {
               justifyContent: 'center',
             }}
           >
-            <Icon name={t.icon ?? 'checkCircle'} size={17} color={t.tone === 'neutral' ? c.label : '#FFFFFF'} />
+            <Icon name={t.icon ?? 'checkCircle'} size={17} color={t.tone === 'neutral' ? c.label : c.onAccent} />
           </View>
           <View style={{ flexShrink: 1 }}>
             <Txt variant="subhead" weight="600" numberOfLines={1}>

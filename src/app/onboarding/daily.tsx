@@ -22,7 +22,7 @@ export default function DailyStep() {
   const p = useProfile();
   const isDist = p.dailyGoal.kind === 'distance';
   return (
-    <Shell step={3} title="Sua meta diária" subtitle="Bater a meta mantém sua sequência acesa. Comece pequeno — dá pra aumentar." onNext={() => router.push('/onboarding/connect')}>
+    <Shell step={3} title="Sua meta *diária*" subtitle="Bater a meta mantém sua sequência acesa. Comece pequeno — dá pra aumentar." onNext={() => router.push('/onboarding/connect')}>
       <Card style={{ gap: space.l }}>
         <SegmentedControl
           values={['Distância', 'Tempo']}
@@ -42,8 +42,8 @@ export default function DailyStep() {
           ))}
         </View>
       </Card>
-      <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
-        ESCALA DA AVENTURA
+      <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
+        Escala da aventura
       </Txt>
       {SCALES.map((s) => (
         <Choice

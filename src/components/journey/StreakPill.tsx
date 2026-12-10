@@ -25,23 +25,24 @@ export function StreakPill({ onDark }: { onDark?: boolean }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.s,
-        height: 36,
+        height: 40,
         paddingHorizontal: space.m,
         borderRadius: radius.pill,
-        backgroundColor: onDark ? 'rgba(255,255,255,0.14)' : c.card,
-        boxShadow: onDark || c.scheme === 'dark' ? undefined : '0 1px 3px rgba(0,0,0,0.08)',
+        backgroundColor: onDark ? 'rgba(10,10,10,0.55)' : 'transparent',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.16)',
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Icon name="flame" size={16} color={doneToday ? c.accent : c.gray2} />
-        <Txt variant="headline" tabular style={{ color: fg }}>
+        <Txt variant="statS" style={{ color: fg }}>
           {streak}
         </Txt>
       </View>
       <View style={{ width: 1, height: 16, backgroundColor: onDark ? 'rgba(255,255,255,0.2)' : c.separator }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
         <Icon name="oxygen" size={15} color={oxygen > 0 ? c.oxygen : c.gray3} />
-        <Txt variant="headline" tabular style={{ color: fg }}>
+        <Txt variant="statS" style={{ color: fg }}>
           {oxygen}
         </Txt>
       </View>

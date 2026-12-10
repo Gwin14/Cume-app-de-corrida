@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, useWindowDimensions, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -19,7 +19,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { RouteMap } from '@/components/activity/RouteMap';
 import { TYPE_LABEL } from '@/components/activity/meta';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Icon, PressableScale, ProgressBar, Txt } from '@/components/ui';
+import { DotGrid, Icon, Kicker, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
 import { dist, distLabel, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
 import { tracker, useTracker } from '@/services/tracker';
@@ -48,11 +48,14 @@ function Countdown({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
       <Animated.View key={n} entering={ZoomIn.springify().damping(14)} exiting={ZoomOut.duration(160)}>
-        <Txt style={{ fontSize: 180, lineHeight: 200, fontWeight: '800', color: '#FFFFFF' }} tabular rounded>
+        <Txt mono weight="700" style={{ fontSize: 220, lineHeight: 230, color: c.onAccent, letterSpacing: -8 }}>
           {n}
         </Txt>
       </Animated.View>
-      <Txt variant="headline" style={{ color: 'rgba(255,255,255,0.85)', position: 'absolute', bottom: 120 }}>
+      <Txt variant="script" style={{ color: c.onAccent, position: 'absolute', top: 120, transform: [{ rotate: '-6deg' }] }}>
+        respira fundo…
+      </Txt>
+      <Txt variant="label" style={{ color: c.onAccent, position: 'absolute', bottom: 120 }}>
         Prepare-se
       </Txt>
     </View>
@@ -61,6 +64,7 @@ function Countdown({ onDone }: { onDone: () => void }) {
 
 /** Hold to finish: a ring fills while pressed; release early to cancel. */
 function HoldToFinish({ onDone }: { onDone: () => void }) {
+  const c = useColors();
   const size = 84;
   const stroke = 5;
   const r = (size - stroke) / 2;
@@ -93,7 +97,7 @@ function HoldToFinish({ onDone }: { onDone: () => void }) {
             cx={size / 2}
             cy={size / 2}
             r={r}
-            stroke="#FFFFFF"
+            stroke={c.accent}
             strokeWidth={stroke}
             strokeLinecap="round"
             fill="none"
@@ -102,31 +106,31 @@ function HoldToFinish({ onDone }: { onDone: () => void }) {
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         </Svg>
-        <View style={{ width: size - 18, height: size - 18, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: size - 18, height: size - 18, borderRadius: size, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="stop" size={26} color="#FFFFFF" />
         </View>
       </View>
-      <Txt variant="caption" align="center" style={{ color: WHITE60 }}>
-        Segure para finalizar
+      <Txt variant="label" align="center" style={{ color: WHITE60 }}>
+        Segure p/ fim
       </Txt>
     </Pressable>
   );
 }
 
-function Stat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function LiveStat({ label, value, unit, first }: { label: string; value: string; unit?: string; first?: boolean }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-      <Txt variant="title2" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
+    <View style={{ flex: 1, gap: 6, paddingLeft: first ? 0 : space.m, borderLeftWidth: first ? 0 : StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)' }}>
+      <Txt variant="label" style={{ color: WHITE60 }} numberOfLines={1}>
+        {label}
+      </Txt>
+      <Txt variant="statM" tone="white" numberOfLines={1} adjustsFontSizeToFit>
         {value}
         {unit ? (
-          <Txt variant="footnote" style={{ color: WHITE60 }}>
+          <Txt variant="statS" style={{ color: WHITE60, fontSize: 13 }}>
             {' '}
             {unit}
           </Txt>
         ) : null}
-      </Txt>
-      <Txt variant="caption" style={{ color: WHITE60 }}>
-        {label}
       </Txt>
     </View>
   );
@@ -235,30 +239,29 @@ export default function LiveRun() {
 
   const paused = status === 'paused';
   const gpsLabel = source === 'simulated' ? 'GPS simulado' : source === 'pedometer' ? 'Pedômetro' : source === 'barometer' ? 'Barômetro' : gps === 'good' ? 'GPS forte' : gps === 'weak' ? 'GPS fraco' : gps === 'off' ? 'Sem GPS' : 'Buscando GPS';
-  const gpsColor = source !== 'gps' || gps === 'good' ? '#34C759' : gps === 'weak' ? '#FFCC00' : WHITE60;
+  const gpsColor = source !== 'gps' || gps === 'good' ? c.accent : gps === 'weak' ? '#FFB547' : WHITE60;
   const canMap = type !== 'treadmill' && type !== 'stairs';
 
   return (
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
+      <DotGrid gap={18} opacity={0.07} />
       {/* top bar */}
       <View style={{ paddingTop: insets.top + space.s, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 30, paddingHorizontal: space.m, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.1)' }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: gpsColor }} />
-          <Txt variant="caption" weight="600" style={{ color: '#FFFFFF' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: space.m, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}>
+          <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: gpsColor }} />
+          <Txt variant="label" style={{ color: '#FFFFFF' }}>
             {gpsLabel}
           </Txt>
         </View>
-        <Txt variant="subhead" weight="600" style={{ color: WHITE60 }}>
-          {paused ? 'Pausada' : TYPE_LABEL[type]}
-        </Txt>
+        <Kicker>{paused ? 'Pausada' : TYPE_LABEL[type]}</Kicker>
         <View style={{ flexDirection: 'row', gap: space.s }}>
           {canMap ? (
             <PressableScale
               onPress={() => setView(view === 'map' ? 'stats' : 'map')}
               accessibilityLabel={view === 'map' ? 'Mostrar números' : 'Mostrar mapa'}
               scaleTo={0.9}
-              style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name={view === 'map' ? 'chart' : 'map'} size={16} color="#FFFFFF" />
             </PressableScale>
@@ -267,7 +270,7 @@ export default function LiveRun() {
             onPress={() => setProfile({ voice: { ...voice, enabled: !voice.enabled } })}
             accessibilityLabel={voice.enabled ? 'Silenciar treinador' : 'Ativar treinador'}
             scaleTo={0.9}
-            style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
           >
             <Icon name={voice.enabled ? 'speaker' : 'speakerOff'} size={16} color="#FFFFFF" />
           </PressableScale>
@@ -277,16 +280,16 @@ export default function LiveRun() {
       {/* journey strip */}
       {journey ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.m, paddingHorizontal: space.xl, marginTop: space.l }}>
-          <LandmarkArt landmark={journey.l} progress={progress} height={Math.min(110, height * 0.12)} width={120} base="#2A313C" />
-          <View style={{ flex: 1, gap: 2, paddingBottom: 4 }}>
-            <Txt variant="caption" style={{ color: WHITE60 }} numberOfLines={1}>
-              {journey.l.name.toUpperCase()}
+          <LandmarkArt landmark={journey.l} progress={progress} height={Math.min(110, height * 0.12)} width={120} base="#2A2A2A" />
+          <View style={{ flex: 1, gap: 4, paddingBottom: 4 }}>
+            <Txt variant="label" style={{ color: WHITE60 }} numberOfLines={1}>
+              {journey.l.name}
             </Txt>
-            <Txt variant="title3" tone="white" tabular>
+            <Txt variant="statM" tone="white">
               {meters(journey.base + credit, units)}
             </Txt>
-            <Txt variant="footnote" weight="600" style={{ color: c.accent }} tabular>
-              +{meters(credit, units)} nesta atividade
+            <Txt variant="statS" style={{ color: c.accent, fontSize: 13 }}>
+              +{meters(credit, units)} agora
             </Txt>
           </View>
         </View>
@@ -300,17 +303,17 @@ export default function LiveRun() {
           </View>
         ) : null}
         <View style={{ alignItems: 'center', gap: space.xs, display: view === 'map' && canMap ? 'none' : 'flex' }}>
-          <Txt style={{ fontSize: 104, lineHeight: 112, fontWeight: '800', color: '#FFFFFF', letterSpacing: -3 }} tabular rounded adjustsFontSizeToFit numberOfLines={1}>
+          <Txt mono weight="700" style={{ fontSize: 112, lineHeight: 120, color: '#FFFFFF', letterSpacing: -6 }} adjustsFontSizeToFit numberOfLines={1}>
             {dist(distanceM, units, 2)}
           </Txt>
-          <Txt variant="headline" style={{ color: WHITE60 }}>
+          <Txt variant="label" style={{ color: c.accent }}>
             {units === 'imperial' ? 'milhas' : 'quilômetros'}
           </Txt>
         </View>
-        <View style={{ flexDirection: 'row', marginTop: view === 'map' && canMap ? 0 : space.xxxl }}>
-          <Stat label="Tempo" value={duration(elapsedSec)} />
-          <Stat label={`Ritmo ${paceUnit(units)}`} value={curPace} />
-          <Stat label={type === 'stairs' ? 'Subida' : 'Elevação'} value={`${Math.round(elevGainM)}`} unit="m" />
+        <View style={{ flexDirection: 'row', marginTop: view === 'map' && canMap ? 0 : space.xxxl, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)', paddingTop: space.l }}>
+          <LiveStat first label="Tempo" value={duration(elapsedSec)} />
+          <LiveStat label={`Ritmo ${paceUnit(units)}`} value={curPace} />
+          <LiveStat label={type === 'stairs' ? 'Subida' : 'Elevação'} value={`${Math.round(elevGainM)}`} unit="m" />
         </View>
 
         {interval && mode.kind === 'intervals' ? (
@@ -320,33 +323,33 @@ export default function LiveRun() {
               borderRadius: radius.card,
               borderCurve: 'continuous',
               padding: space.l,
-              backgroundColor: interval.phase === 'run' ? c.accent : 'rgba(255,255,255,0.1)',
+              backgroundColor: interval.phase === 'run' ? c.accent : 'rgba(255,255,255,0.08)',
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
             }}
           >
             <View>
-              <Txt variant="caption" weight="700" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                SÉRIE {interval.rep} DE {mode.reps}
+              <Txt variant="label" style={{ color: interval.phase === 'run' ? c.onAccent : WHITE60 }}>
+                Série {interval.rep} de {mode.reps}
               </Txt>
-              <Txt variant="title2" tone="white">
+              <Txt variant="title1" style={{ color: interval.phase === 'run' ? c.onAccent : '#FFFFFF' }}>
                 {interval.phase === 'run' ? 'Corra' : 'Caminhe'}
               </Txt>
             </View>
-            <Txt variant="title1" tone="white" tabular>
+            <Txt variant="statL" style={{ color: interval.phase === 'run' ? c.onAccent : '#FFFFFF' }}>
               {duration(interval.remainingSec)}
             </Txt>
           </View>
         ) : null}
 
         {mode.kind === 'ghost' && ghostDelta != null ? (
-          <View style={{ marginTop: space.xl, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, backgroundColor: 'rgba(255,255,255,0.08)', flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-            <Icon name="people" size={22} color={ghostDelta >= 0 ? '#34C759' : c.accent} />
+          <View style={{ marginTop: space.xl, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)', flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+            <Icon name="people" size={22} color={ghostDelta >= 0 ? c.accent : '#FF5A4E'} />
             <Txt variant="headline" tone="white" style={{ flex: 1 }}>
               {ghostDelta >= 0 ? 'À frente do fantasma' : 'Atrás do fantasma'}
             </Txt>
-            <Txt variant="title3" tabular style={{ color: ghostDelta >= 0 ? '#34C759' : c.accent }}>
+            <Txt variant="statM" style={{ color: ghostDelta >= 0 ? c.accent : '#FF5A4E' }}>
               {ghostDelta >= 0 ? '+' : '−'}
               {Math.round(Math.abs(ghostDelta))} m
             </Txt>
@@ -356,7 +359,7 @@ export default function LiveRun() {
         {goal ? (
           <View style={{ marginTop: space.xl, gap: space.s }}>
             <ProgressBar value={Math.min(1, goal.p)} track="rgba(255,255,255,0.14)" duration={400} />
-            <Txt variant="footnote" style={{ color: WHITE60 }} align="center" tabular>
+            <Txt variant="label" style={{ color: goal.p >= 1 ? c.accent : WHITE60 }} align="center">
               {goal.p >= 1 ? 'Meta concluída' : goal.label}
             </Txt>
           </View>
@@ -370,7 +373,7 @@ export default function LiveRun() {
                 onPress={() => tracker.nudge(d)}
                 accessibilityLabel={d > 0 ? 'Somar 100 metros' : 'Tirar 100 metros'}
                 haptic="selection"
-                style={{ height: 36, paddingHorizontal: space.l, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)', flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                style={{ height: 38, paddingHorizontal: space.l, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', flexDirection: 'row', alignItems: 'center', gap: 6 }}
               >
                 <Icon name={d > 0 ? 'plus' : 'minus'} size={13} color="#FFFFFF" />
                 <Txt variant="subhead" tone="white">
@@ -391,12 +394,12 @@ export default function LiveRun() {
                 <PressableScale
                   onPress={discard}
                   accessibilityLabel="Descartar"
-                  style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="trash" size={20} color={WHITE60} />
                 </PressableScale>
               </View>
-              <Txt variant="caption" style={{ color: WHITE60 }}>
+              <Txt variant="label" style={{ color: WHITE60 }}>
                 Descartar
               </Txt>
             </View>
@@ -405,11 +408,11 @@ export default function LiveRun() {
                 onPress={() => tracker.resume()}
                 haptic="medium"
                 accessibilityLabel="Retomar"
-                style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 40px rgba(212,255,58,0.35)' }}
               >
-                <Icon name="play" size={30} color="#FFFFFF" />
+                <Icon name="play" size={30} color={c.onAccent} />
               </PressableScale>
-              <Txt variant="caption" style={{ color: WHITE60 }}>
+              <Txt variant="label" style={{ color: WHITE60 }}>
                 Retomar
               </Txt>
             </View>
@@ -424,9 +427,9 @@ export default function LiveRun() {
               haptic="medium"
               accessibilityLabel="Pausar"
               disabled={finishing}
-              style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 48px rgba(212,255,58,0.35)' }}
             >
-              <Icon name="pause" size={30} color={c.night} />
+              <Icon name="pause" size={32} color={c.onAccent} />
             </PressableScale>
           </View>
         )}
@@ -451,12 +454,12 @@ export default function LiveRun() {
             alignItems: 'center',
           }}
         >
-          <Icon name="flag" size={22} color="#FFFFFF" />
+          <Icon name="flag" size={22} color={c.onAccent} />
           <View style={{ flex: 1 }}>
-            <Txt variant="headline" tone="white" numberOfLines={1}>
+            <Txt variant="headline" tone="onAccent" numberOfLines={1}>
               {showBanner.title}
             </Txt>
-            <Txt variant="footnote" style={{ color: 'rgba(255,255,255,0.85)' }} numberOfLines={2}>
+            <Txt variant="footnote" style={{ color: 'rgba(10,10,10,0.72)' }} numberOfLines={2}>
               {showBanner.sub}
             </Txt>
           </View>

@@ -6,13 +6,14 @@ import { View } from 'react-native';
 
 import { Choice, Shell } from '@/components/onboarding/Shell';
 import { Card, Txt } from '@/components/ui';
+import { PHOTOS } from '@/data/photos';
 import { useProfile, type Level, type PreferredActivity } from '@/store/profile';
 import { space, useColors } from '@/theme';
 
-const ACTS: { id: PreferredActivity; icon: 'run' | 'walk' | 'hike'; title: string; subtitle: string }[] = [
-  { id: 'run', icon: 'run', title: 'Correr', subtitle: 'Do trote leve ao tiro' },
-  { id: 'walk', icon: 'walk', title: 'Caminhar', subtitle: 'Cada passo conta igual' },
-  { id: 'both', icon: 'hike', title: 'Um pouco de cada', subtitle: 'Corrida, caminhada, trilha, escadas' },
+const ACTS: { id: PreferredActivity; icon: 'run' | 'walk' | 'hike'; photo: number; title: string; subtitle: string }[] = [
+  { id: 'run', icon: 'run', photo: PHOTOS.run, title: 'Correr', subtitle: 'Do trote leve ao tiro' },
+  { id: 'walk', icon: 'walk', photo: PHOTOS.walk, title: 'Caminhar', subtitle: 'Cada passo conta igual' },
+  { id: 'both', icon: 'hike', photo: PHOTOS.hike, title: 'Um pouco de cada', subtitle: 'Corrida, caminhada, trilha, escadas' },
 ];
 const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
 const LEVEL_KM: Record<Level, number> = { beginner: 6, intermediate: 15, advanced: 30 };
@@ -22,9 +23,9 @@ export default function RhythmStep() {
   const p = useProfile();
   const haptics = p.haptics;
   return (
-    <Shell step={2} title="Qual é o seu ritmo?" subtitle="A gente ajusta as metas e o tamanho das montanhas pra você." onNext={() => router.push('/onboarding/daily')}>
+    <Shell step={2} title="Qual é o seu *ritmo*?" subtitle="A gente ajusta as metas e o tamanho das montanhas pra você." onNext={() => router.push('/onboarding/daily')}>
       {ACTS.map((a) => (
-        <Choice key={a.id} icon={a.icon} title={a.title} subtitle={a.subtitle} selected={p.activity === a.id} onPress={() => p.set({ activity: a.id })} />
+        <Choice key={a.id} icon={a.icon} photo={a.photo} title={a.title} subtitle={a.subtitle} selected={p.activity === a.id} onPress={() => p.set({ activity: a.id })} />
       ))}
       <Card style={{ gap: space.l, marginTop: space.s }}>
         <View style={{ gap: space.s }}>
@@ -41,7 +42,7 @@ export default function RhythmStep() {
         <View style={{ gap: space.xs }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Txt variant="headline">Volume por semana</Txt>
-            <Txt variant="title3" tone="accent" tabular>
+            <Txt variant="statM" tone="accent">
               {p.weeklyKm} km
             </Txt>
           </View>

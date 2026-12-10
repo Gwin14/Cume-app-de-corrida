@@ -8,3 +8,4 @@ export * from './Surfaces';
 export * from './Txt';
 export * from './Segmented';
 export * from './Toggle';
+export * from './Brand';

@@ -169,7 +169,7 @@ export default function Replay() {
           <Animated.View entering={FadeInDown.springify().damping(18)} style={{ gap: space.l }}>
             {l && a.credit > 0 ? (
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.m }}>
-                <LandmarkArt landmark={l} progress={jp ? Math.min(1, jp.progress / l.total) : 1} height={72} width={84} base="#2A313C" />
+                <LandmarkArt landmark={l} progress={jp ? Math.min(1, jp.progress / l.total) : 1} height={72} width={84} base="#2A2A2A" />
                 <View style={{ flex: 1 }}>
                   <Txt variant="caption" style={{ color: W60 }}>
                     E NA SUA JORNADA

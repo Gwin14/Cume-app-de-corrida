@@ -2,13 +2,13 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RouteThumb } from '@/components/activity/RouteThumb';
 import { LandmarkScene } from '@/components/three/LandmarkScene';
-import { Button, CountUp, Icon, ProgressBar, Ring, Txt } from '@/components/ui';
+import { Annotation, Button, CountUp, DotGrid, Icon, Kicker, ProgressBar, Ring, Scribble, Stat, Txt } from '@/components/ui';
 import type { IconName } from '@/components/ui/Icon';
 import { getLandmark } from '@/data/landmarks';
 import { useRewards, type Reward } from '@/domain/engine';
@@ -21,7 +21,7 @@ import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 
 const W60 = 'rgba(255,255,255,0.62)';
-const SKY_TOP = '#06080C';
+const SKY_TOP = '#000000';
 
 type Step =
   | { kind: 'progress'; r: Extract<Reward, { kind: 'progress' }>; checkpoints: number[] }
@@ -75,16 +75,17 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
       />
       <View style={{ paddingHorizontal: space.xl, gap: space.l, marginTop: -space.xxl }}>
         <Animated.View entering={FadeInDown.duration(500).delay(300)} style={{ gap: space.xs }}>
-          <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.4 }}>
-            {vertical ? 'VOCÊ SUBIU' : 'VOCÊ AVANÇOU'}
-          </Txt>
+          <Kicker>{vertical ? 'Você subiu' : 'Você avançou'}</Kicker>
           <CountUp
             to={Math.max(0, step.r.to - step.r.from)}
             delay={550}
             duration={1600}
             format={(n) => `+${meters(n, units)}`}
-            style={{ fontSize: 64, lineHeight: 70, fontWeight: '800', color: '#FFFFFF', letterSpacing: -1.5 }}
-            rounded
+            mono
+            weight="700"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{ fontSize: 72, lineHeight: 80, color: '#FFFFFF', letterSpacing: -4 }}
           />
           <Txt variant="body" style={{ color: W60 }}>
             {step.r.to >= l.total
@@ -92,21 +93,21 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
               : `no ${l.name}. Faltam ${meters(remaining, units)} (≈ ${num(kmForUnits(remaining, l, scale), 1)} km).`}
           </Txt>
         </Animated.View>
-        <ProgressBar value={to} from={from} delay={550} duration={1600} track="rgba(255,255,255,0.14)" height={10} />
+        <ProgressBar value={to} from={from} delay={550} duration={1600} track="rgba(255,255,255,0.12)" height={6} />
         {step.checkpoints.length ? (
           <View style={{ gap: space.s }}>
             {step.checkpoints.slice(0, 2).map((i, k) => (
               <Animated.View
                 key={i}
                 entering={FadeInDown.springify().damping(16).delay(1700 + k * 220)}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft }}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
               >
-                <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="flag" size={15} color="#FFFFFF" />
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="flag" size={15} color={c.onAccent} />
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Txt variant="caption" style={{ color: W60 }} numberOfLines={1}>
-                    NOVO MARCO · CARTÃO-POSTAL
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt variant="label" style={{ color: W60 }} numberOfLines={1}>
+                    Novo marco · cartão-postal
                   </Txt>
                   <Txt variant="headline" tone="white" numberOfLines={1}>
                     {l.checkpoints[i].name}
@@ -141,19 +142,20 @@ function SummitStep({ id, height }: { id: string; height: number }) {
     <View style={{ flex: 1 }}>
       <LandmarkScene landmark={l} progress={1} height={height} sky={[SKY_TOP, c.night]} autoRotate />
       <View style={{ paddingHorizontal: space.xl, gap: space.m, alignItems: 'center', marginTop: -space.xxxl }}>
-        <Animated.View
-          entering={ZoomIn.springify().damping(11).delay(400)}
-          style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: '#5A2412' }}
-        >
-          <Icon name="flag" size={32} color="#FFFFFF" />
+        <Animated.View entering={ZoomIn.springify().damping(11).delay(400)} style={{ alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ position: 'absolute' }}>
+            <Scribble kind="circle" width={150} height={110} delay={900} />
+          </View>
+          <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 6, borderColor: 'rgba(212,255,58,0.28)', boxShadow: '0 0 60px rgba(212,255,58,0.45)' }}>
+            <Icon name="flag" size={32} color={c.onAccent} />
+          </View>
         </Animated.View>
-        <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ alignItems: 'center', gap: space.xs }}>
-          <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 2 }}>
-            CUME CONQUISTADO
-          </Txt>
-          <Txt variant="largeTitle" tone="white" align="center">
+        <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ alignItems: 'center', gap: space.s }}>
+          <Kicker>Cume conquistado</Kicker>
+          <Txt variant="hero" tone="white" align="center">
             {l.name}
           </Txt>
+          <Annotation rotate={-4}>você chegou lá!</Annotation>
           <Txt variant="body" style={{ color: W60 }} align="center">
             {meters(l.total, units)} conquistados passo a passo.
             {carryKm > 0 ? ` Os ${num(carryKm, 1)} km de sobra vão direto para a próxima jornada.` : ''}
@@ -178,8 +180,9 @@ function StreakStep({ from, to }: { from: number; to: number }) {
         delay={500}
         duration={700}
         format={(n) => `${Math.round(n)}`}
-        style={{ fontSize: 96, lineHeight: 104, fontWeight: '800', color: '#FFFFFF' }}
-        rounded
+        mono
+        weight="700"
+        style={{ fontSize: 120, lineHeight: 128, color: '#FFFFFF', letterSpacing: -6 }}
       />
       <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ alignItems: 'center', gap: space.s }}>
         <Txt variant="title2" tone="white" align="center">
@@ -208,10 +211,10 @@ function Line({ icon, title, sub, delay, color }: { icon: IconName; title: strin
   return (
     <Animated.View
       entering={FadeInDown.springify().damping(16).delay(delay)}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}
     >
-      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: color ?? c.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={icon} size={18} color="#FFFFFF" />
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: color ?? c.accent, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={icon} size={18} color={c.onAccent} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="headline" tone="white">
@@ -236,8 +239,8 @@ function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
           <Icon name="check" size={44} color={c.accent} weight="bold" />
         </Ring>
       </Animated.View>
-      <Txt variant="title1" tone="white" align="center" style={{ marginBottom: space.l }}>
-        {step.daily ? 'Meta do dia batida!' : 'Missão cumprida!'}
+      <Txt variant="hero" tone="white" align="center" style={{ marginBottom: space.l }}>
+        {step.daily ? 'Meta do dia\nbatida!' : 'Missão\ncumprida!'}
       </Txt>
       {step.daily ? <Line icon="target" title="Meta diária" sub="Sua chama está protegida hoje." delay={500} /> : null}
       {step.quests.map((q, i) => (
@@ -257,9 +260,10 @@ function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
 }
 
 function AwardsStep({ step }: { step: Extract<Step, { kind: 'awards' }> }) {
+  const c = useColors();
   const lines: { key: string; icon: IconName; title: string; sub: string; color?: string }[] = [
     ...(step.rank ? [{ key: 'rank', icon: 'mountain' as IconName, title: `Nível ${step.rank.level}: ${step.rank.title}`, sub: 'Você subiu de nível' }] : []),
-    ...step.prs.map((p) => ({ key: p.label, icon: 'bolt' as IconName, color: '#FFB020', title: `Recorde: ${p.label}`, sub: `Seu melhor tempo agora é ${duration(p.timeSec)}` })),
+    ...step.prs.map((p) => ({ key: p.label, icon: 'bolt' as IconName, title: `Recorde: ${p.label}`, sub: `Seu melhor tempo agora é ${duration(p.timeSec)}` })),
     ...step.achievements.flatMap((id) => {
       const a = ACHIEVEMENT_BY_ID[id];
       return a ? [{ key: id, icon: a.icon, title: a.title, sub: a.desc }] : [];
@@ -268,10 +272,12 @@ function AwardsStep({ step }: { step: Extract<Step, { kind: 'awards' }> }) {
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }}>
       <Animated.View entering={ZoomIn.springify().damping(11)} style={{ alignSelf: 'center', marginBottom: space.m }}>
-        <Icon name="trophy" size={96} color="#FFC83D" />
+        <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 60px rgba(212,255,58,0.4)' }}>
+          <Icon name="trophy" size={52} color={c.onAccent} />
+        </View>
       </Animated.View>
-      <Txt variant="title1" tone="white" align="center" style={{ marginBottom: space.l }}>
-        {lines.length > 1 ? 'Novas conquistas' : 'Nova conquista'}
+      <Txt variant="hero" tone="white" align="center" style={{ marginBottom: space.l }}>
+        {lines.length > 1 ? 'Novas\nmedalhas' : 'Nova\nmedalha'}
       </Txt>
       {lines.map((x, i) => (
         <Line key={x.key} icon={x.icon} color={x.color} title={x.title} sub={x.sub} delay={480 + i * 180} />
@@ -291,41 +297,43 @@ function StatsStep({ ids }: { ids: string[] }) {
   const batch = acts.length > 1;
   const sum = acts.reduce((s, x) => ({ m: s.m + x.distanceM, sec: s.sec + x.durationSec, elev: s.elev + x.elevationGainM, credit: s.credit + x.credit, cal: s.cal + (x.calories ?? 0) }), { m: 0, sec: 0, elev: 0, credit: 0, cal: 0 });
   const cells: [string, string][] = [
-    ['Distância', distLabel(sum.m, units)],
     ['Tempo', batch ? durationWords(sum.sec) : duration(sum.sec)],
     [`Ritmo ${paceUnit(units)}`, pace(sum.sec, sum.m, units)],
     ['Elevação', `${Math.round(sum.elev)} m`],
     ['Na jornada', sum.credit > 0 ? `+${meters(sum.credit, units)}` : '—'],
     ['Calorias', sum.cal ? `${Math.round(sum.cal)} kcal` : '—'],
   ];
-  const cellW = (width - space.xl * 2 - space.m * 2) / 3;
+  const cellW = (width - space.xl * 2 - space.m) / 2;
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.xl }}>
-      <Animated.View entering={FadeInDown.duration(400)} style={{ gap: space.xs }}>
-        <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.4 }}>
-          {batch ? 'IMPORTAÇÃO CONCLUÍDA' : 'ATIVIDADE SALVA'}
-        </Txt>
+      <Animated.View entering={FadeInDown.duration(400)} style={{ gap: space.s }}>
+        <Kicker>{batch ? 'Importação concluída' : 'Atividade salva'}</Kicker>
         <Txt variant="largeTitle" tone="white">
           {batch ? `${acts.length} atividades` : a.title}
         </Txt>
-        <Txt variant="subhead" style={{ color: W60 }}>
+        <Txt variant="label" style={{ color: W60 }}>
           {batch ? `De ${shortDate(acts[acts.length - 1].startedAt)} a ${shortDate(acts[0].startedAt)}` : `${shortDate(a.startedAt)}, ${time(a.startedAt)}`}
         </Txt>
       </Animated.View>
+      <Animated.View entering={FadeInDown.duration(450).delay(120)}>
+        <Txt mono weight="700" numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 96, lineHeight: 100, color: '#FFFFFF', letterSpacing: -6 }}>
+          {distLabel(sum.m, units).replace(/\s.*$/, '')}
+          <Txt variant="statM" style={{ color: c.accent }}>
+            {' '}
+            {distLabel(sum.m, units).replace(/^\S+\s?/, '')}
+          </Txt>
+        </Txt>
+      </Animated.View>
       {!batch && a.route && a.route.length > 4 ? (
-        <Animated.View entering={FadeIn.duration(500).delay(150)} style={{ alignItems: 'center', borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft, paddingVertical: space.l }}>
+        <Animated.View entering={FadeIn.duration(500).delay(150)} style={{ alignItems: 'center', borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: c.nightSoft, paddingVertical: space.l, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
+          <DotGrid gap={14} opacity={0.1} />
           <RouteThumb route={a.route} width={width - space.xl * 4} height={170} stroke={4} />
         </Animated.View>
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
-        {cells.map(([k, v], i) => (
-          <Animated.View key={k} entering={FadeInDown.duration(400).delay(200 + i * 60)} style={{ width: cellW, gap: 2, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft }}>
-            <Txt variant="caption" style={{ color: W60 }} numberOfLines={1}>
-              {k}
-            </Txt>
-            <Txt variant="headline" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
-              {v}
-            </Txt>
+        {cells.filter(([, v]) => v !== '—').map(([k, v], i, arr) => (
+          <Animated.View key={k} entering={FadeInDown.duration(400).delay(200 + i * 60)} style={{ width: arr.length % 2 && i === arr.length - 1 ? '100%' : cellW, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
+            <Stat label={k} value={v} size="S" tone={k === 'Na jornada' && v !== '—' ? 'accent' : undefined} />
           </Animated.View>
         ))}
       </View>
@@ -360,10 +368,11 @@ export default function Summary() {
   return (
     <View style={{ flex: 1, backgroundColor: c.night }}>
       <StatusBar style="light" />
+      <DotGrid gap={18} opacity={0.06} />
       {steps.length > 1 ? (
         <View style={{ position: 'absolute', top: insets.top + space.s, left: space.xl, right: space.xl, flexDirection: 'row', gap: 6, zIndex: 2 }}>
           {steps.map((s, k) => (
-            <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= i ? c.accent : 'rgba(255,255,255,0.16)' }} />
+            <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? c.accent : 'rgba(255,255,255,0.16)' }} />
           ))}
         </View>
       ) : null}
@@ -384,10 +393,10 @@ export default function Summary() {
               variant="onDark"
               onPress={() => router.push({ pathname: '/share', params: { activity: ids[0] } })}
             />
-            <Button label="Concluir" onPress={done} />
+            <Button label="Concluir" arrow onPress={done} />
           </>
         ) : (
-          <Button label="Continuar" haptic="light" onPress={() => setI(i + 1)} />
+          <Button label="Continuar" arrow haptic="light" onPress={() => setI(i + 1)} />
         )}
       </View>
     </View>

@@ -16,7 +16,7 @@ export type RunActivityProps = {
 /** Lock Screen + Dynamic Island while a run is recording. */
 const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
   'widget';
-  const accent = env.isLuminanceReduced ? '#FFFFFF' : '#FF5A1F';
+  const accent = env.isLuminanceReduced ? '#FFFFFF' : '#D4FF3A';
   const paused = p.status !== 'Em andamento';
   const timer = paused ? (
     <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), monospacedDigit()]}>{p.elapsed}</Text>
@@ -35,24 +35,24 @@ const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
           <Image systemName="mountain.2.fill" color={accent} size={15} />
           <Text modifiers={[font({ size: 14, weight: 'semibold' }), lineLimit(1)]}>{p.title}</Text>
           <Spacer />
-          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(paused ? '#9BA1AB' : accent)]}>{p.status}</Text>
+          <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(paused ? '#8E8E8E' : accent)]}>{p.status}</Text>
         </HStack>
         <HStack spacing={18}>
           <VStack alignment="leading" spacing={0}>
             <Text modifiers={[font({ size: 28, weight: 'heavy', design: 'rounded' }), monospacedDigit()]}>{p.distance}</Text>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB')]}>distância</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>distância</Text>
           </VStack>
           <VStack alignment="leading" spacing={0}>
             {timer}
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB')]}>tempo</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>tempo</Text>
           </VStack>
           <VStack alignment="leading" spacing={0}>
             <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), monospacedDigit()]}>{p.pace}</Text>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB')]}>ritmo</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>ritmo</Text>
           </VStack>
         </HStack>
         <ProgressView value={p.progress} modifiers={[tint(accent)]} />
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB'), lineLimit(1)]}>{p.next || pct}</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E'), lineLimit(1)]}>{p.next || pct}</Text>
       </VStack>
     ),
     compactLeading: <Image systemName="figure.run" color={accent} />,
@@ -63,13 +63,13 @@ const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
     expandedLeading: (
       <VStack alignment="leading" spacing={2} modifiers={[padding({ leading: 8 })]}>
         <Text modifiers={[font({ size: 24, weight: 'heavy', design: 'rounded' }), monospacedDigit()]}>{p.distance}</Text>
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB')]}>distância</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>distância</Text>
       </VStack>
     ),
     expandedTrailing: (
       <VStack alignment="trailing" spacing={2} modifiers={[padding({ trailing: 8 })]}>
         {timer}
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB')]}>{`${p.pace} /km`}</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{`${p.pace} /km`}</Text>
       </VStack>
     ),
     expandedBottom: (
@@ -80,7 +80,7 @@ const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
           <Text modifiers={[font({ size: 13, weight: 'bold', design: 'rounded' }), foregroundStyle(accent)]}>{pct}</Text>
         </HStack>
         <ProgressView value={p.progress} modifiers={[tint(accent)]} />
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#9BA1AB'), lineLimit(1)]}>{p.next}</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E'), lineLimit(1)]}>{p.next}</Text>
       </VStack>
     ),
   };

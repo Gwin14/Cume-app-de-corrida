@@ -20,7 +20,6 @@ import { SCALE_LABEL, SCALE_M_PER_KM, useProfile, type Scale } from '@/store/pro
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
-const APPEARANCE = ['system', 'light', 'dark'] as const;
 const SCALES: Scale[] = ['light', 'standard', 'epic'];
 
 export default function SettingsScreen() {
@@ -107,7 +106,7 @@ export default function SettingsScreen() {
       </Group>
 
       <View style={{ gap: space.s }}>
-        <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.l }}>
+        <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
           META DIÁRIA
         </Txt>
         <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, gap: space.m }}>
@@ -130,7 +129,7 @@ export default function SettingsScreen() {
       </View>
 
       <View style={{ gap: space.s }}>
-        <Txt variant="footnote" tone="secondary" style={{ paddingHorizontal: space.l }}>
+        <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
           ESCALA DA JORNADA
         </Txt>
         <Group footer="Quanto cada km vale de subida nas montanhas e prédios. Vale para as próximas atividades; o que você já subiu continua lá.">
@@ -200,8 +199,8 @@ export default function SettingsScreen() {
       >
         <ListRow
           icon="health"
-          iconBg="rgba(255,59,48,0.12)"
-          iconColor="#FF3B30"
+         
+         
           title={nativeHealthName}
           value={native ? (p.health.enabled ? 'Conectado' : 'Desligado') : 'Indisponível'}
         />
@@ -215,15 +214,7 @@ export default function SettingsScreen() {
         ) : null}
       </Group>
 
-      <Group header="APARÊNCIA E SENSAÇÃO">
-        <View style={{ padding: space.l }}>
-          <SegmentedControl
-            values={['Sistema', 'Claro', 'Escuro']}
-            selectedIndex={APPEARANCE.indexOf(p.appearance)}
-            onChange={(e) => p.set({ appearance: APPEARANCE[e.nativeEvent.selectedSegmentIndex] })}
-          />
-        </View>
-        <Divider inset={space.l} />
+      <Group header="SENSAÇÃO">
         <ListRow icon="waveform" title="Vibrações" right={sw(p.haptics, (v) => p.set({ haptics: v }))} />
         <Divider inset={58} />
         <ListRow icon="ruler" title="Unidades" right={<View style={{ width: 150 }}><SegmentedControl values={['km', 'mi']} selectedIndex={p.units === 'metric' ? 0 : 1} onChange={(e) => p.set({ units: e.nativeEvent.selectedSegmentIndex === 0 ? 'metric' : 'imperial' })} /></View>} />
@@ -242,7 +233,7 @@ export default function SettingsScreen() {
       <Group header="DADOS" footer="Seus dados ficam só neste aparelho. Nenhuma conta, nenhum servidor.">
         <ListRow icon="doc" title="Exportar meus dados (JSON)" onPress={exportData} />
         <Divider inset={58} />
-        <ListRow icon="trash" title="Apagar tudo e recomeçar" destructive onPress={eraseAll} iconBg="rgba(255,59,48,0.12)" iconColor={c.destructive} />
+        <ListRow icon="trash" title="Apagar tudo e recomeçar" destructive onPress={eraseAll} iconColor={c.destructive} />
       </Group>
 
       <Txt variant="footnote" tone="tertiary" align="center">

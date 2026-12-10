@@ -2,9 +2,12 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { ScreenHeader } from '@/components/app/ScreenHeader';
 import { LandmarkTile } from '@/components/landmark/LandmarkTile';
-import { Chip, ProgressBar, Txt } from '@/components/ui';
+import { Chip, PhotoCard, ProgressBar, Stat, Txt } from '@/components/ui';
 import { LANDMARKS } from '@/data/landmarks';
+import { landmarkPhoto } from '@/data/photos';
+import { meters, pct } from '@/domain/format';
 import { etaLabel, journeyKm } from '@/domain/journey';
 import type { Landmark } from '@/domain/types';
 import { useJourney } from '@/store/journey';
@@ -29,6 +32,7 @@ export default function SummitsScreen() {
   const conquered = useJourney((s) => s.conquered);
   const scale = useProfile((s) => s.scale);
   const weeklyKm = useProfile((s) => s.weeklyKm);
+  const units = useProfile((s) => s.units);
   const tileW = (width - space.l * 2 - space.m) / 2;
 
   const list = useMemo(() => {
@@ -36,25 +40,42 @@ export default function SummitsScreen() {
     return LANDMARKS.filter(test).sort((a, b) => journeyKm(a, scale) - journeyKm(b, scale));
   }, [f, scale]);
 
+  const current = currentId ? LANDMARKS.find((l) => l.id === currentId) : undefined;
+  const cur = current ? journeys[current.id] : undefined;
+  const showCurrent = current && cur && !cur.completedAt;
   const done = conquered.length;
+
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 120, gap: space.l }}>
-      <View style={{ paddingHorizontal: space.l, gap: space.s }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Txt variant="subhead" tone="secondary">
-            {done} de {LANDMARKS.length} conquistados
-          </Txt>
-          <Txt variant="subhead" tone="accent" weight="600" tabular>
-            {Math.round((done / LANDMARKS.length) * 100)}%
-          </Txt>
+    <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ paddingBottom: 120, gap: space.xl }} showsVerticalScrollIndicator={false}>
+      <ScreenHeader kicker="Expedições" title={'Escolha seu\npróximo *cume*'}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.l }}>
+          <Stat label="Conquistados" value={`${done}/${LANDMARKS.length}`} size="M" />
+          <View style={{ flex: 1, paddingBottom: 8 }}>
+            <ProgressBar value={done / LANDMARKS.length} height={4} />
+          </View>
         </View>
-        <ProgressBar value={done / LANDMARKS.length} height={6} />
-      </View>
+      </ScreenHeader>
+
+      {showCurrent && current && cur ? (
+        <View style={{ paddingHorizontal: space.l }}>
+          <PhotoCard
+            source={landmarkPhoto(current)}
+            height={width * 0.72}
+            kicker="Em andamento"
+            title={current.name}
+            subtitle={`${meters(cur.progress, units)} de ${meters(current.total, units)} · ${pct(cur.progress / current.total)}`}
+            footer={<ProgressBar value={cur.progress / current.total} height={5} track="rgba(255,255,255,0.18)" style={{ marginTop: space.s }} />}
+            onPress={() => router.push(`/landmark/${current.id}`)}
+          />
+        </View>
+      ) : null}
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
         {FILTERS.map((x) => (
           <Chip key={x.id} label={x.label} selected={f === x.id} onPress={() => setF(x.id)} />
         ))}
       </ScrollView>
+
       <View style={{ paddingHorizontal: space.l, flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
         {list.map((l) => {
           const jp = journeys[l.id];
@@ -72,7 +93,7 @@ export default function SummitsScreen() {
               key={l.id}
               landmark={l}
               width={tileW}
-              height={tileW * 1.22}
+              height={tileW * 1.32}
               progress={jp ? jp.progress / l.total : 0}
               done={isDone}
               selected={isCurrent}
@@ -81,6 +102,11 @@ export default function SummitsScreen() {
             />
           );
         })}
+        {list.length === 0 ? (
+          <Txt variant="callout" tone="secondary">
+            Nada por aqui ainda.
+          </Txt>
+        ) : null}
       </View>
     </ScrollView>
   );

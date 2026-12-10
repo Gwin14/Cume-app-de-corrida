@@ -39,7 +39,7 @@ export default function StreakSheet() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.l }}>
         <Icon name="flame" size={56} color={doneToday ? c.accent : c.gray2} />
         <View style={{ flex: 1 }}>
-          <Txt variant="largeTitle" tabular>
+          <Txt variant="statXL">
             {streak.current} {plural(streak.current, 'dia', 'dias')}
           </Txt>
           <Txt variant="subhead" tone="secondary">
@@ -75,7 +75,7 @@ export default function StreakSheet() {
                   {d.oxy && !d.active ? (
                     <Icon name="oxygen" size={14} color={c.oxygen} />
                   ) : (
-                    <Txt variant="footnote" weight={d.active ? '700' : '500'} tabular style={{ color: d.active ? '#FFFFFF' : d.future ? c.quaternaryLabel : c.label }}>
+                    <Txt mono variant="footnote" weight={d.active ? '700' : '500'} style={{ color: d.active ? c.onAccent : d.future ? c.quaternaryLabel : c.label }}>
                       {d.day}
                     </Txt>
                   )}

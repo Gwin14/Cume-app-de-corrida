@@ -3,7 +3,7 @@ import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Badge } from '@/components/game/Badge';
-import { PressableScale, SectionHeader, Txt } from '@/components/ui';
+import { PressableScale, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
 import { shortDate } from '@/domain/format';
 import { ACHIEVEMENTS } from '@/domain/gamification';
 import { useGame } from '@/store/game';
@@ -27,7 +27,7 @@ export default function AchievementsScreen() {
           key={a.id}
           onPress={() => setOpen(open === a.id ? null : a.id)}
           haptic="selection"
-          style={{ width: cell, alignItems: 'center', paddingVertical: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: open === a.id ? c.accentSoft : c.card }}
+          style={{ width: cell, alignItems: 'center', paddingVertical: space.l, borderRadius: radius.card, borderCurve: 'continuous', backgroundColor: open === a.id ? c.accentSoft : c.card, borderWidth: 1, borderColor: open === a.id ? c.accent : c.hairline }}
         >
           <Badge a={a} unlocked={!!got[a.id]} size={58} />
         </PressableScale>
@@ -37,11 +37,14 @@ export default function AchievementsScreen() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.l, paddingBottom: 60 }}>
-      <Txt variant="subhead" tone="secondary">
-        {unlocked.length} de {ACHIEVEMENTS.length} desbloqueadas
-      </Txt>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.l }}>
+        <Stat label="Medalhas" value={`${unlocked.length}/${ACHIEVEMENTS.length}`} size="L" />
+        <View style={{ flex: 1, paddingBottom: 12 }}>
+          <ProgressBar value={unlocked.length / ACHIEVEMENTS.length} height={4} />
+        </View>
+      </View>
       {sel ? (
-        <Animated.View key={sel.id} entering={FadeIn.duration(180)} style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, gap: 2 }}>
+        <Animated.View key={sel.id} entering={FadeIn.duration(180)} style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, gap: 4, borderWidth: 1, borderColor: c.accent }}>
           <Txt variant="headline">{sel.title}</Txt>
           <Txt variant="callout" tone="secondary">
             {sel.desc}

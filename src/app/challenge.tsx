@@ -50,7 +50,7 @@ export default function Challenge() {
       <StatusBar style="light" />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="swords" size={28} color="#FFFFFF" />
+          <Icon name="swords" size={28} color={c.onAccent} />
         </View>
         <Animated.View entering={FadeInDown.duration(500)} style={{ alignItems: 'center', gap: space.s }}>
           <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.6 }}>
@@ -63,7 +63,7 @@ export default function Challenge() {
             {meters(l.total)} · {num(km, 1)} km de movimento em {days} dias. Quem chega primeiro?
           </Txt>
         </Animated.View>
-        <LandmarkArt landmark={l} progress={0} height={170} width={width - space.xl * 2} base="#2A313C" />
+        <LandmarkArt landmark={l} progress={0} height={170} width={width - space.xl * 2} base="#2A2A2A" />
       </View>
       <View style={{ gap: space.s }}>
         <Button label="Aceitar desafio" icon="flag" haptic="medium" onPress={accept} />

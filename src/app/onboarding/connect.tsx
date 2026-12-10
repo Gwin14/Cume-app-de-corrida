@@ -48,10 +48,10 @@ export default function ConnectStep() {
   time.setHours(p.reminder.hour, p.reminder.minute, 0, 0);
 
   return (
-    <Shell step={4} title="Conecte e não perca nada" subtitle="Tudo é opcional e fica só no seu aparelho." onNext={() => router.push('/onboarding/pick')}>
+    <Shell step={4} title="Conecte e não perca *nada*" subtitle="Tudo é opcional e fica só no seu aparelho." onNext={() => router.push('/onboarding/pick')}>
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
-          <IconTile name="health" size={44} bg="rgba(255,59,48,0.12)" color="#FF3B30" />
+          <IconTile name="health" size={44} />
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="headline">{native ? nativeHealthName : 'Treinos de exemplo'}</Txt>
             <Txt variant="footnote" tone="secondary">

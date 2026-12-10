@@ -1,13 +1,32 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Icon, PressableScale, ProgressBar, Txt } from '@/components/ui';
-import { space, useColors } from '@/theme';
+import { AccentTitle, Button, Icon, Kicker, PressableScale, ProgressBar, Txt } from '@/components/ui';
+import { radius, space, useColors } from '@/theme';
 
 export const ONBOARDING_STEPS = 6;
+
+/** Story-style segmented progress. */
+function Segments({ step }: { step: number }) {
+  const c = useColors();
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', gap: 4 }}>
+      {Array.from({ length: ONBOARDING_STEPS }, (_, i) => (
+        <View key={i} style={{ flex: 1 }}>
+          {i === step - 1 ? (
+            <ProgressBar value={1} from={0} height={4} duration={500} />
+          ) : (
+            <View style={{ height: 4, borderRadius: 2, backgroundColor: i < step ? c.accent : c.tertiaryFill }} />
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
 
 /** Shared chrome for onboarding steps: back + progress, title, content, sticky CTA. */
 export function Shell({
@@ -22,6 +41,7 @@ export function Shell({
   onSecondary,
 }: {
   step: number;
+  /** wrap the highlighted word in *asterisks* */
   title: string;
   subtitle?: string;
   children: ReactNode;
@@ -41,21 +61,30 @@ export function Shell({
           hitSlop={12}
           scaleTo={0.9}
           accessibilityLabel="Voltar"
-          style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.tertiaryFill }}
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: StyleSheet.hairlineWidth,
+            borderColor: 'rgba(255,255,255,0.2)',
+          }}
         >
           <Icon name="chevronLeft" size={16} color={c.label} weight="semibold" />
         </PressableScale>
-        <View style={{ flex: 1 }}>
-          <ProgressBar value={step / ONBOARDING_STEPS} from={(step - 1) / ONBOARDING_STEPS} height={6} />
-        </View>
+        <Segments step={step} />
       </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: space.xl, paddingBottom: space.xxxl, gap: space.xxl }}
+        contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: space.xxxl, gap: space.xxl }}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.duration(380)} style={{ gap: space.s }}>
-          <Txt variant="title1">{title}</Txt>
+        <Animated.View entering={FadeInDown.duration(380)} style={{ gap: space.m }}>
+          <Kicker>
+            Passo {step} de {ONBOARDING_STEPS}
+          </Kicker>
+          <AccentTitle text={title} variant="largeTitle" />
           {subtitle ? (
             <Txt variant="body" tone="secondary">
               {subtitle}
@@ -67,28 +96,32 @@ export function Shell({
         </Animated.View>
       </ScrollView>
       <View style={{ paddingHorizontal: space.xl, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), gap: space.s }}>
-        <Button label={cta} onPress={onNext} disabled={disabled} haptic="medium" />
+        <Button label={cta} onPress={onNext} disabled={disabled} haptic="medium" arrow />
         {secondary ? <Button label={secondary} variant="plain" size="md" onPress={onSecondary} /> : null}
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-/** Large selectable option (single choice). */
+/** Large selectable option (single choice). Selected = solid volt. */
 export function Choice({
   icon,
+  photo,
   title,
   subtitle,
   selected,
   onPress,
 }: {
   icon: Parameters<typeof Icon>[0]['name'];
+  /** optional B&W photo instead of the icon tile */
+  photo?: number;
   title: string;
   subtitle?: string;
   selected: boolean;
   onPress: () => void;
 }) {
   const c = useColors();
+  const fg = selected ? c.onAccent : c.label;
   return (
     <PressableScale
       onPress={onPress}
@@ -99,48 +132,55 @@ export function Choice({
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.m,
-        padding: space.l,
-        borderRadius: 22,
+        padding: space.m,
+        paddingRight: space.l,
+        borderRadius: radius.card,
         borderCurve: 'continuous',
-        backgroundColor: c.card,
-        borderWidth: 2,
-        borderColor: selected ? c.accent : 'transparent',
+        backgroundColor: selected ? c.accent : c.card,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: selected ? c.accent : c.hairline,
       }}
     >
-      <View
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 14,
-          borderCurve: 'continuous',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: selected ? c.accent : c.accentSoft,
-        }}
-      >
-        <Icon name={icon} size={22} color={selected ? '#FFFFFF' : c.accent} />
-      </View>
+      {photo ? (
+        <Image source={photo} style={{ width: 56, height: 56, borderRadius: radius.tile }} contentFit="cover" />
+      ) : (
+        <View
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: radius.tile,
+            borderCurve: 'continuous',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: selected ? c.onAccent : c.tertiaryFill,
+          }}
+        >
+          <Icon name={icon} size={24} color={selected ? c.accent : c.label} />
+        </View>
+      )}
       <View style={{ flex: 1, gap: 2 }}>
-        <Txt variant="headline">{title}</Txt>
+        <Txt variant="headline" rounded weight="700" style={{ color: fg }}>
+          {title}
+        </Txt>
         {subtitle ? (
-          <Txt variant="footnote" tone="secondary">
+          <Txt variant="footnote" style={{ color: selected ? 'rgba(10,10,10,0.66)' : c.secondaryLabel }}>
             {subtitle}
           </Txt>
         ) : null}
       </View>
       <View
         style={{
-          width: 24,
-          height: 24,
-          borderRadius: 12,
-          borderWidth: selected ? 0 : 2,
-          borderColor: c.gray3,
-          backgroundColor: selected ? c.accent : 'transparent',
+          width: 26,
+          height: 26,
+          borderRadius: 13,
+          borderWidth: selected ? 0 : 1.5,
+          borderColor: 'rgba(255,255,255,0.25)',
+          backgroundColor: selected ? c.onAccent : 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {selected ? <Icon name="check" size={13} color="#FFFFFF" weight="bold" /> : null}
+        {selected ? <Icon name="check" size={13} color={c.accent} weight="bold" /> : null}
       </View>
     </PressableScale>
   );
