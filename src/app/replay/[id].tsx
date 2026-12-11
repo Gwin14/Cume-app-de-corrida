@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion, ZoomIn } from 'react-native-reanimated';
+import { useEvent } from 'expo';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { Alert, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReplayMap, type MapLook } from '@/components/activity/Map3D';
@@ -48,6 +50,7 @@ export default function Replay() {
   const reduce = useReducedMotion();
   const units = useProfile((s) => s.units);
   const a = useActivities((s) => s.items.find((x) => x.id === params.id));
+  const updateActivity = useActivities((s) => s.update);
   const l = getLandmark(a?.landmarkId);
   const jp = useJourney((s) => (a?.landmarkId ? s.journeys[a.landmarkId] : undefined));
 
@@ -79,6 +82,8 @@ export default function Replay() {
     recRef.current = rec;
   }, [rec]);
   const exporting = rec !== 'off';
+  /** the finished MP4, watched (and re-watched) before it is shared */
+  const [preview, setPreview] = useState<string | null>(null);
 
   const replay = useCallback(() => {
     setDone(false);
@@ -135,12 +140,20 @@ export default function Replay() {
     try {
       const uri = await screenRecorder.stop();
       setRec('off');
+      setPreview(uri);
+    } catch {
+      setRec('off');
+      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível gerar o vídeo' });
+    }
+  }, []);
+
+  const sharePreview = useCallback(async (uri: string) => {
+    try {
       await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Compartilhar replay' });
       const unlocked = noteShare();
       if (unlocked.length) toast({ icon: 'trophy', title: 'Conquista desbloqueada', message: 'Inspiração: você compartilhou sua primeira conquista.' });
     } catch {
-      setRec('off');
-      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível gerar o vídeo' });
+      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível compartilhar o vídeo' });
     }
   }, []);
 
@@ -177,7 +190,32 @@ export default function Replay() {
     ? { position: 'absolute' as const, top: frameTop, left: (W - fw) / 2, width: fw, height: fh, overflow: 'hidden' as const }
     : { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
-  const headline = l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units);
+  const autoHeadline = l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units);
+  const headline = a.videoTitle?.trim() || autoHeadline;
+  // the title is burned into the frames: changing it after recording means recording again
+  const editTitle = (then?: () => void) =>
+    Alert.prompt(
+      'Título do vídeo',
+      'Aparece no topo do vídeo e do cartão de compartilhar.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        ...(a.videoTitle
+          ? [{ text: 'Restaurar padrão', onPress: () => (updateActivity(a.id, { videoTitle: undefined }), then?.()) }]
+          : []),
+        {
+          text: 'Salvar',
+          isPreferred: true,
+          onPress: (t?: string) => {
+            const v = t?.trim().slice(0, 60);
+            updateActivity(a.id, { videoTitle: v && v !== autoHeadline ? v : undefined });
+            then?.();
+          },
+        },
+      ],
+      'plain-text',
+      headline,
+    );
+  const canEditTitle = Platform.OS === 'ios' && screenRecorder.available;
   const kicker = `${TYPE_LABEL[a.type].toUpperCase()} · ${shortDate(a.startedAt).toUpperCase()}`;
   const shown = done ? { mNow: a.distanceM, tNow: a.durationSec } : { mNow, tNow };
 
@@ -333,6 +371,19 @@ export default function Replay() {
                     </View>
                   </View>
                 ) : null}
+                {canEditTitle ? (
+                  <PressableScale onPress={() => editTitle()} accessibilityRole="button" accessibilityLabel={`Título do vídeo: ${headline}. Editar`} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s }}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Txt variant="caption" style={{ color: W60 }}>
+                        TÍTULO DO VÍDEO
+                      </Txt>
+                      <Txt variant="headline" tone="white" numberOfLines={1}>
+                        {headline}
+                      </Txt>
+                    </View>
+                    <Icon name="pencil" size={16} color="#FFFFFF" />
+                  </PressableScale>
+                ) : null}
                 {screenRecorder.available ? <Button label="Compartilhar vídeo" icon="share" onPress={startExport} /> : null}
                 <View style={{ flexDirection: 'row', gap: space.m }}>
                   <Button label="Repetir" icon="replay" variant="onDark" style={{ flex: 1 }} onPress={replay} />
@@ -367,9 +418,89 @@ export default function Replay() {
           </View>
         </>
       )}
+
+      {preview ? (
+        <VideoPreview
+          uri={preview}
+          onClose={() => setPreview(null)}
+          onShare={() => sharePreview(preview)}
+          onEditTitle={
+            canEditTitle
+              ? () =>
+                  editTitle(() => {
+                    setPreview(null);
+                    startExport();
+                  })
+              : undefined
+          }
+        />
+      ) : null}
     </View>
   );
 }
+
+/** The recorded MP4 before sharing: watch it, watch it again, retitle (re-records) or share. */
+function VideoPreview({ uri, onClose, onShare, onEditTitle }: { uri: string; onClose: () => void; onShare: () => void; onEditTitle?: () => void }) {
+  const insets = useSafeAreaInsets();
+  const { width: W, height: H } = useWindowDimensions();
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+    p.play();
+  });
+  const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
+  const controlsH = 150;
+  const vh = Math.min((W - space.xl * 2) * (16 / 9), H - insets.top - insets.bottom - controlsH - 64);
+  const vw = vh * (9 / 16);
+  return (
+    <Animated.View entering={FadeIn.duration(220)} style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', paddingTop: insets.top + space.s, paddingBottom: Math.max(insets.bottom, space.l) + space.s }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.l, height: 44 }}>
+        <PressableScale onPress={onClose} accessibilityLabel="Descartar vídeo" scaleTo={0.94} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
+        </PressableScale>
+        <Txt variant="headline" tone="white" align="center" style={{ flex: 1 }}>
+          Seu replay
+        </Txt>
+        <View style={{ width: 36 }} />
+      </View>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <PressableScale
+          onPress={() => (isPlaying ? player.pause() : player.currentTime >= player.duration - 0.1 ? player.replay() : player.play())}
+          accessibilityLabel={isPlaying ? 'Pausar' : 'Reproduzir'}
+          scaleTo={0.99}
+          style={{ width: vw, height: vh, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#111111' }}
+        >
+          <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+          {!isPlaying ? (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' }]}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="play" size={24} color="#FFFFFF" />
+              </View>
+            </View>
+          ) : null}
+        </PressableScale>
+      </View>
+      <View style={{ paddingHorizontal: space.xl, gap: space.m }}>
+        <Button label="Compartilhar" icon="share" onPress={onShare} />
+        <View style={{ flexDirection: 'row', gap: space.m }}>
+          <Button label="Assistir de novo" icon="replay" variant="onDark" style={{ flex: 1 }} onPress={() => player.replay()} />
+          {onEditTitle ? <Button label="Editar título" icon="pencil" variant="onDark" style={{ flex: 1 }} onPress={onEditTitle} /> : null}
+        </View>
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Gentle pop: a short scale-up that settles without overshooting. */
+const photoIn = () => {
+  'worklet';
+  return {
+    initialValues: { opacity: 0, transform: [{ scale: 0.82 }] },
+    animations: {
+      opacity: withTiming(1, { duration: 200 }),
+      transform: [{ scale: withSpring(1, { damping: 26, stiffness: 220, mass: 1 }) }],
+    },
+  };
+};
 
 /** A photo popping over the map while the flyover holds on its spot. */
 function PhotoPop({ photo, frameW, frameH }: { photo: { uri: string; width?: number; height?: number }; frameW: number; frameH: number }) {
@@ -382,12 +513,10 @@ function PhotoPop({ photo, frameW, frameH }: { photo: { uri: string; width?: num
   }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-      <Animated.View
-        entering={ZoomIn.springify().damping(16)}
-        exiting={FadeOut.duration(220)}
-        style={{ padding: 6, backgroundColor: '#FFFFFF', borderRadius: 18, borderCurve: 'continuous', transform: [{ rotate: '-2deg' }], boxShadow: '0 18px 40px rgba(0,0,0,0.45)' }}
-      >
-        <Image source={{ uri: photo.uri }} style={{ width: w, height: h, borderRadius: 13 }} contentFit="cover" transition={120} />
+      <Animated.View entering={photoIn} exiting={FadeOut.duration(220)}>
+        <View style={{ padding: 6, backgroundColor: '#FFFFFF', borderRadius: 18, borderCurve: 'continuous', transform: [{ rotate: '-2deg' }], boxShadow: '0 18px 40px rgba(0,0,0,0.45)' }}>
+          <Image source={{ uri: photo.uri }} style={{ width: w, height: h, borderRadius: 13 }} contentFit="cover" transition={120} />
+        </View>
       </Animated.View>
     </View>
   );

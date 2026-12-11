@@ -4,7 +4,7 @@ import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useRef, useState, type ComponentRef } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { PixelRatio, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { captureRef } from 'react-native-view-shot';
@@ -24,6 +24,7 @@ import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
+import { applyNoir } from '@/services/noirFilter';
 import { screenRecorder } from '@/services/screenRecorder';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
@@ -56,7 +57,7 @@ function useCardData(): CardData | null {
       landmark: l,
       progress: l && jp ? (jp.completedAt ? 1 : Math.min(1, jp.progress / l.total)) : 0,
       kicker: l ? `${TYPE_LABEL[a.type].toUpperCase()} · ${shortDate(a.startedAt).toUpperCase()}` : TYPE_LABEL[a.type].toUpperCase(),
-      headline: l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units),
+      headline: a.videoTitle?.trim() || (l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units)),
       stats: [
         ['Distância', distLabel(a.distanceM, units)],
         ['Tempo', duration(a.durationSec)],
@@ -247,7 +248,14 @@ export default function ShareScreen() {
   const [mapReady, setMapReady] = useState(false);
   const [bg, setBg] = useState<Bg>('night');
   const [format, setFormat] = useState<Format>('story');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ uri: string; w: number; h: number } | null>(null);
+  // B&W treatment matching the app's own photography; on by default
+  const [noir, setNoir] = useState(true);
+  const [noirOut, setNoirOut] = useState<{ src: string; uri: string } | null>(null);
+  /** the photo being baked into the filtered copy (see NoirBaker) */
+  const [baking, setBaking] = useState<{ uri: string; w: number; h: number } | null>(null);
+  const filtering = baking != null;
+  const photo = picked ? (noir && noirOut?.src === picked.uri ? noirOut.uri : picked.uri) : null;
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const ref = useRef<ComponentRef<typeof View>>(null);
 
@@ -267,19 +275,37 @@ export default function ShareScreen() {
     w = h / RATIO[format];
   }
 
+  const runNoir = (p: { uri: string; w: number; h: number }) => setBaking(p);
+
   const pickPhoto = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsEditing: false });
     if (!r.canceled && r.assets[0]) {
-      setPhoto(r.assets[0].uri);
+      const p = { uri: r.assets[0].uri, w: r.assets[0].width, h: r.assets[0].height };
+      setPicked(p);
       setBg('photo');
+      if (noir) runNoir(p);
     }
   };
+
+  const toggleNoir = () => {
+    const next = !noir;
+    setNoir(next);
+    if (next && picked && noirOut?.src !== picked.uri) runNoir(picked);
+  };
+  const noirChip = picked ? (
+    <>
+      <View style={{ width: 1, backgroundColor: c.separator, marginHorizontal: space.xs }} />
+      <Chip label={filtering ? 'Aplicando filtro…' : 'Filtro P&B'} icon="wand" selected={noir} onPress={toggleNoir} />
+    </>
+  ) : null;
 
   // only the sticker needs transparency; a photo-like card as PNG weighs tens of MB
   const transparent = template === 'sticker';
   const capture = () =>
     captureRef(ref, { format: transparent ? 'png' : 'jpg', quality: transparent ? 1 : 0.92, width: 1080, height: Math.round(1080 * RATIO[format]), handleGLSurfaceViewOnAndroid: template === '3d' });
   const waitingMap = template === '3d' && !mapReady;
+  // never capture the color photo while its filtered copy is still being made
+  const waitingPhoto = filtering && bg === 'photo' && template !== '3d' && template !== 'sticker';
 
   const share = async () => {
     setBusy('share');
@@ -333,6 +359,21 @@ export default function ShareScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.groupedBackground }}>
+      {baking ? (
+        <NoirBaker
+          key={baking.uri}
+          src={baking}
+          onDone={(uri) => {
+            setNoirOut({ src: baking.uri, uri });
+            setBaking(null);
+          }}
+          onFail={() => {
+            setBaking(null);
+            setNoir(false);
+            toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível aplicar o filtro' });
+          }}
+        />
+      ) : null}
       <View style={{ paddingTop: space.l, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
           <Kicker>Compartilhar</Kicker>
@@ -424,16 +465,18 @@ export default function ShareScreen() {
             {bgs.map((b) => (
               <Chip key={b.id} label={b.label} icon={b.id === 'photo' ? 'photo' : undefined} selected={bg === b.id} onPress={() => (b.id === 'photo' ? pickPhoto() : setBg(b.id))} />
             ))}
+            {bg === 'photo' ? noirChip : null}
           </ScrollView>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
             <Chip label={photo ? 'Trocar foto de prévia' : 'Prévia com sua foto'} icon="photo" onPress={pickPhoto} />
+            {noirChip}
           </ScrollView>
         )}
         <View style={{ flexDirection: 'row', gap: space.m, paddingHorizontal: space.l, marginTop: space.xs }}>
           <PressableScale
             onPress={save}
-            disabled={busy != null || waitingMap}
+            disabled={busy != null || waitingMap || waitingPhoto}
             accessibilityLabel="Salvar na galeria"
             style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', opacity: busy === 'save' ? 0.5 : 1 }}
           >
@@ -448,7 +491,7 @@ export default function ShareScreen() {
               onPress={() => router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, export: '1', look } })}
             />
           ) : (
-            <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share'} disabled={waitingMap} onPress={share} />
+            <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share' || waitingPhoto} disabled={waitingMap || waitingPhoto} onPress={share} />
           )}
         </View>
       </View>
@@ -456,3 +499,56 @@ export default function ShareScreen() {
   );
 }
 
+
+/**
+ * Bakes the B&W filter into a picked photo. Library photos may be HEIC and keep
+ * their rotation in EXIF, neither of which expo-gl's decoder understands. So the
+ * photo is first drawn by iOS/Android itself in an off-screen view (any format,
+ * rotation applied) and captured as a plain JPEG, which then goes through the shader.
+ */
+function NoirBaker({ src, onDone, onFail }: { src: { uri: string; w: number; h: number }; onDone: (uri: string) => void; onFail: () => void }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [size, setSize] = useState(src.w > 0 && src.h > 0 ? { w: src.w, h: src.h } : null);
+  const started = useRef(false);
+
+  const bake = async (pw: number, ph: number) => {
+    if (started.current) return;
+    started.current = true;
+    try {
+      // let the decoded image reach the screen before snapshotting it
+      await new Promise((r) => setTimeout(r, 150));
+      const flat = await captureRef(ref, { format: 'jpg', quality: 0.95, width: pw, height: ph, result: 'tmpfile' });
+      onDone(await applyNoir(flat, pw, ph));
+    } catch {
+      onFail();
+    }
+  };
+
+  const k = size ? Math.min(1, 2048 / Math.max(size.w, size.h)) : 1;
+  const pw = size ? Math.round(size.w * k) : 4;
+  const ph = size ? Math.round(size.h * k) : 4;
+  const dpr = PixelRatio.get();
+
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: -20000, top: 0 }}>
+      <View ref={ref} collapsable={false} style={{ width: pw / dpr, height: ph / dpr }}>
+        <Image
+          key={size ? `${size.w}x${size.h}` : 'probe'}
+          source={{ uri: src.uri }}
+          style={StyleSheet.absoluteFill}
+          contentFit="fill"
+          onError={onFail}
+          onLoad={(e) => {
+            const { width: sw, height: sh } = e.source;
+            // the picker's size may be missing or pre-rotation: trust the decoded one
+            if (sw > 0 && sh > 0 && (!size || Math.abs(sw / sh - size.w / size.h) > 0.02)) {
+              setSize({ w: sw, h: sh });
+              return;
+            }
+            if (size) bake(pw, ph);
+          }}
+        />
+      </View>
+    </View>
+  );
+}

@@ -35,6 +35,8 @@ export interface Profile {
   weightKg: number;
   /** max heart rate for zones; unset = highest seen in activities */
   maxHr?: number;
+  /** the animated opening plays only on the very first launch */
+  introSeen: boolean;
   createdAt: number;
 }
 
@@ -56,6 +58,7 @@ const defaults: Profile = {
   health: { enabled: false, writeBack: true },
   simulateGps: false,
   weightKg: 70,
+  introSeen: false,
   createdAt: Date.now(),
 };
 

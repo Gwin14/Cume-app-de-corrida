@@ -30,6 +30,8 @@ export interface Activity {
   type: ActivityType;
   source: ActivitySource;
   title: string;
+  /** headline the user typed for the replay video and share card; unset = automatic */
+  videoTitle?: string;
   startedAt: number;
   durationSec: number;
   distanceM: number;

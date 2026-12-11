@@ -31,7 +31,7 @@ import { toast } from '@/store/ui';
 import { dark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-// SplashIntro takes over with an identical frame, so the native splash just cuts away.
+// On first launch SplashIntro takes over with an identical frame, so the native splash just cuts away.
 SplashScreen.setOptions({ fade: false, duration: 0 });
 
 export const unstable_settings = { anchor: '(tabs)' };
@@ -93,11 +93,20 @@ export default function RootLayout() {
   });
   const hydrated = stores && (fontsLoaded || !!fontError);
   const onboarded = useProfile((s) => s.onboarded);
-  const [intro, setIntro] = useState(true);
-  const endIntro = useCallback(() => setIntro(false), []);
+  // the animated opening only on the first launch; later launches cut from the
+  // native splash straight into the app. Decided once the profile is read.
+  const introSeen = useProfile((s) => s.introSeen);
+  const [introEnded, setIntroEnded] = useState(false);
+  const intro = hydrated && !introSeen && !introEnded;
+  const endIntro = useCallback(() => {
+    setIntroEnded(true);
+    useProfile.getState().set({ introSeen: true });
+  }, []);
 
   useEffect(() => {
     if (!hydrated) return;
+    // no SplashIntro to take over: fade the native splash instead of cutting
+    if (useProfile.getState().introSeen) SplashScreen.setOptions({ fade: true, duration: 300 });
     SplashScreen.hideAsync().catch(() => {});
     if (!onboarded) return;
     onAppOpen();

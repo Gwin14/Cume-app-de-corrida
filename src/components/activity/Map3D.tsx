@@ -9,8 +9,12 @@ import { useColors } from '@/theme';
 
 export type MapLook = 'map' | 'satellite';
 
+// Not 'hybridFlyover': flyover drapes overlays onto the 3D photo mesh, whose
+// tiles stream in at varying detail as the camera moves, so the route line
+// came out thicker and thinner along the replay. Plain 'hybrid' still tilts
+// in 3D but keeps polylines as flat vectors with a constant width.
 const MAP_TYPE: Record<MapLook, MapType> = Platform.select({
-  ios: { map: 'mutedStandard', satellite: 'hybridFlyover' },
+  ios: { map: 'mutedStandard', satellite: 'hybrid' },
   default: { map: 'standard', satellite: 'hybrid' },
 });
 
