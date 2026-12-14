@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { Button, Divider, Group, Icon, ListRow, ProgressBar, Txt } from '@/components/ui';
 import { TYPE_LABEL } from '@/components/activity/meta';
 import { distLabel } from '@/domain/format';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { GEAR_KIND_ICON, gearUsage, useGear } from '@/store/gear';
 import { useProfile } from '@/store/profile';
@@ -22,14 +23,14 @@ export default function GearList() {
 
   const row = (g: (typeof items)[number], i: number) => {
     const u = usage[g.id];
-    const defaults = g.defaultFor.map((t) => TYPE_LABEL[t]).join(', ');
+    const defaults = g.defaultFor.map((k) => TYPE_LABEL[k]).join(', ');
     return (
       <View key={g.id}>
         {i ? <Divider inset={58} /> : null}
         <ListRow
           icon={GEAR_KIND_ICON[g.kind]}
           title={g.name}
-          subtitle={[`${distLabel(u?.meters ?? 0, units, 1)} · ${u?.count ?? 0} ${u?.count === 1 ? 'atividade' : 'atividades'}`, defaults ? `Padrão: ${defaults}` : null].filter(Boolean).join('\n')}
+          subtitle={[t('gear.usage', { d: distLabel(u?.meters ?? 0, units, 1), count: u?.count ?? 0 }), defaults ? t('gear.defaults', { list: defaults }) : null].filter(Boolean).join('\n')}
           chevron
           onPress={() => router.push({ pathname: '/gear/edit', params: { id: g.id } })}
         />
@@ -37,7 +38,7 @@ export default function GearList() {
           <View style={{ paddingLeft: 58, paddingRight: space.l, paddingBottom: space.m, gap: 4 }}>
             <ProgressBar height={6} value={Math.min(1, (u?.meters ?? 0) / g.limitM)} />
             <Txt variant="caption" tone={(u?.meters ?? 0) >= g.limitM ? 'accent' : 'tertiary'}>
-              {(u?.meters ?? 0) >= g.limitM ? 'Hora de trocar' : `Faltam ${distLabel(g.limitM - (u?.meters ?? 0), units, 0)} até o limite`}
+              {(u?.meters ?? 0) >= g.limitM ? t('gear.replace') : t('gear.toLimit', { d: distLabel(g.limitM - (u?.meters ?? 0), units, 0) })}
             </Txt>
           </View>
         ) : null}
@@ -51,17 +52,17 @@ export default function GearList() {
         <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.xl, gap: space.m, alignItems: 'center' }}>
           <Icon name="shoe" size={34} color={c.accent} />
           <Txt variant="headline" align="center">
-            Cadastre seu tênis e seu relógio
+            {t('gear.emptyTitle')}
           </Txt>
           <Txt variant="footnote" tone="secondary" align="center">
-            Escolha um padrão para cada tipo de atividade e o Cume marca o equipamento sozinho, somando a quilometragem.
+            {t('gear.emptyBody')}
           </Txt>
         </View>
       ) : null}
-      {active.length ? <Group header="EM USO">{active.map(row)}</Group> : null}
-      <Button label="Adicionar equipamento" icon="plus" onPress={() => router.push('/gear/edit')} />
+      {active.length ? <Group header={t('gear.inUse')}>{active.map(row)}</Group> : null}
+      <Button label={t('gear.add')} icon="plus" onPress={() => router.push('/gear/edit')} />
       {retired.length ? (
-        <Group header="APOSENTADOS" footer="Equipamentos aposentados não são mais marcados automaticamente.">
+        <Group header={t('gear.retiredHeader')} footer={t('gear.retiredFooter')}>
           {retired.map(row)}
         </Group>
       ) : null}

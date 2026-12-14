@@ -4,11 +4,15 @@ import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Txt } from '@/components/ui';
 import { cumulativeDistances, downsample } from '@/domain/geo';
+import { altitude } from '@/domain/format';
 import type { RoutePoint } from '@/domain/types';
+import { t } from '@/i18n';
+import { useProfile } from '@/store/profile';
 import { space, useColors } from '@/theme';
 
 /** Elevation profile (area) from a GPS route. Returns null when altitude is missing. */
 export function ElevationChart({ route, width, height = 120, color, onDark }: { route: RoutePoint[]; width: number; height?: number; color?: string; onDark?: boolean }) {
+  const units = useProfile((s) => s.units);
   const c = useColors();
   const data = useMemo(() => {
     const pts = downsample(route.filter((p) => p.alt != null), 240);
@@ -40,10 +44,10 @@ export function ElevationChart({ route, width, height = 120, color, onDark }: { 
       </Svg>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Txt variant="caption" style={{ color: sub }} tabular>
-          mín. {Math.round(data.min)} m
+          {t('misc.elevMin', { v: altitude(data.min, units) })}
         </Txt>
         <Txt variant="caption" style={{ color: sub }} tabular>
-          máx. {Math.round(data.max)} m
+          {t('misc.elevMax', { v: altitude(data.max, units) })}
         </Txt>
       </View>
     </View>

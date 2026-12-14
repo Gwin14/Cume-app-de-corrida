@@ -10,6 +10,7 @@ import { meters, shortDate } from '@/domain/format';
 import { useGame } from '@/store/game';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 export default function PostcardsScreen() {
   const c = useColors();
@@ -36,12 +37,12 @@ export default function PostcardsScreen() {
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xxl, gap: space.l, backgroundColor: c.groupedBackground }}>
         <IconTile name="postcard" size={64} />
         <Txt variant="title3" align="center">
-          Seu álbum de viagem
+          {t('postcards.emptyTitle')}
         </Txt>
         <Txt variant="callout" tone="secondary" align="center">
-          Cada marco alcançado numa jornada vira um cartão-postal com uma curiosidade do lugar.
+          {t('postcards.emptyBody')}
         </Txt>
-        <Button label="Iniciar atividade" icon="play" full={false} onPress={() => router.push('/run/setup')} />
+        <Button label={t('postcards.start')} icon="play" full={false} onPress={() => router.push('/run/setup')} />
       </View>
     );
   }

@@ -12,7 +12,9 @@ import { Card, Chip, Icon, IconTile, PressableScale, SectionHeader, Txt } from '
 import { showActions } from '@/components/ui/actions';
 import { getLandmark } from '@/data/landmarks';
 import { deleteActivity } from '@/domain/engine';
-import { distLabel, duration, meters, pace, paceUnit, shortDate, time, weekday } from '@/domain/format';
+import { altitude, distanceValue, distLabel, duration, meters, num, pace, paceUnit, shortDate, time, weekday } from '@/domain/format';
+import { t } from '@/i18n';
+import { displayTitle } from '@/services/health';
 import { getActivity, useActivities } from '@/store/activities';
 import { GEAR_KIND_ICON, useGear } from '@/store/gear';
 import { fetchActivityHealth, maxHeartRate, shouldCheckHealth } from '@/services/healthMetrics';
@@ -52,24 +54,24 @@ export default function ActivityDetail() {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.groupedBackground }}>
         <Stack.Screen options={{ title: '' }} />
-        <Txt tone="secondary">Atividade não encontrada.</Txt>
+        <Txt tone="secondary">{t('activityScreen.notFound')}</Txt>
       </View>
     );
   }
 
   const hasRoute = !!a.route && a.route.length > 4;
   const more = () =>
-    showActions(a.title, [
-      { label: 'Compartilhar', onPress: () => router.push({ pathname: '/share', params: { activity: a.id } }) },
-      ...(a.distanceM > 400 && a.type !== 'stairs' ? [{ label: 'Correr contra este fantasma', onPress: () => router.push({ pathname: '/run/setup', params: { ghost: a.id } }) }] : []),
+    showActions(displayTitle(a), [
+      { label: t('common.share'), onPress: () => router.push({ pathname: '/share', params: { activity: a.id } }) },
+      ...(a.distanceM > 400 && a.type !== 'stairs' ? [{ label: t('activityScreen.raceGhost'), onPress: () => router.push({ pathname: '/run/setup', params: { ghost: a.id } }) }] : []),
       {
-        label: 'Apagar atividade',
+        label: t('activityScreen.delete'),
         destructive: true,
         onPress: () =>
-          Alert.alert('Apagar atividade?', a.credit > 0 && l ? `Os ${meters(a.credit, units)} que ela somou no ${l.name} também saem da jornada.` : 'Essa ação não pode ser desfeita.', [
-            { text: 'Cancelar', style: 'cancel' },
+          Alert.alert(t('activityScreen.deleteQ'), a.credit > 0 && l ? t('activityScreen.deleteMsg', { m: meters(a.credit, units), name: l.name }) : t('activityScreen.cantUndo'), [
+            { text: t('common.cancel'), style: 'cancel' },
             {
-              text: 'Apagar',
+              text: t('common.delete'),
               style: 'destructive',
               onPress: () => {
                 router.back();
@@ -82,20 +84,20 @@ export default function ActivityDetail() {
 
   const gearUsed = (a.gearIds ?? []).map((id) => gear.find((g) => g.id === id)).filter((g) => !!g);
   const cells: [string, string][] = [
-    ['Distância', distLabel(a.distanceM, units)],
-    ['Tempo', duration(a.durationSec)],
-    [`Ritmo médio ${paceUnit(units)}`, a.type === 'stairs' ? '—' : pace(a.durationSec, a.distanceM, units)],
-    ['Elevação', `${Math.round(a.elevationGainM)} m`],
-    ['Calorias', a.calories ? `${Math.round(a.calories)} kcal` : '—'],
-    ['Na jornada', a.credit > 0 ? `+${meters(a.credit, units)}` : '—'],
-    ...(a.hr ? ([['FC média', `${a.hr.avg} bpm`]] as [string, string][]) : []),
+    [t('stat.distance'), distLabel(a.distanceM, units)],
+    [t('stat.time'), duration(a.durationSec)],
+    [t('stat.avgPace', { unit: paceUnit(units) }), a.type === 'stairs' ? '—' : pace(a.durationSec, a.distanceM, units)],
+    [t('stat.elevation'), altitude(a.elevationGainM, units)],
+    [t('stat.calories'), a.calories ? `${num(a.calories)} kcal` : '—'],
+    [t('stat.inJourney'), a.credit > 0 ? `+${meters(a.credit, units)}` : '—'],
+    ...(a.hr ? ([[t('stat.avgHr'), `${a.hr.avg} bpm`]] as [string, string][]) : []),
     ...(a.steps && a.durationSec > 60 && a.type !== 'stairs'
       ? ([
-          ['Cadência', `${Math.round(a.steps / (a.durationSec / 60))} spm`],
-          ['Passos', a.steps.toLocaleString('pt-BR')],
+          [t('stat.cadence'), `${Math.round(a.steps / (a.durationSec / 60))} spm`],
+          [t('stat.steps'), num(a.steps)],
         ] as [string, string][])
       : []),
-    ...(a.pauses?.length ? ([['Parado', duration(a.pauses.reduce((t, p) => t + (p.to - p.from), 0) / 1000)]] as [string, string][]) : []),
+    ...(a.pauses?.length ? ([[t('stat.stopped'), duration(a.pauses.reduce((acc, p) => acc + (p.to - p.from), 0) / 1000)]] as [string, string][]) : []),
   ];
   const cellW = (width - space.l * 2 - space.l * 2 - space.m * 2) / 3;
 
@@ -105,7 +107,7 @@ export default function ActivityDetail() {
         options={{
           title: TYPE_LABEL[a.type],
           headerRight: () => (
-            <PressableScale onPress={more} hitSlop={10} scaleTo={0.9} accessibilityLabel="Mais ações" style={{ padding: 6 }}>
+            <PressableScale onPress={more} hitSlop={10} scaleTo={0.9} accessibilityLabel={t('activityScreen.more')} style={{ padding: 6 }}>
               <Icon name="more" size={20} color={c.accent} />
             </PressableScale>
           ),
@@ -122,10 +124,10 @@ export default function ActivityDetail() {
           {!hasRoute ? <IconTile name={TYPE_ICON[a.type]} size={52} /> : null}
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="title2" selectable>
-              {a.title}
+              {displayTitle(a)}
             </Txt>
             <Txt variant="subhead" tone="secondary">
-              {weekday(new Date(a.startedAt))}, {shortDate(a.startedAt)} às {time(a.startedAt)} · {SOURCE_LABEL[a.source]}
+              {t('activityScreen.when', { day: weekday(new Date(a.startedAt)), date: shortDate(a.startedAt), time: time(a.startedAt) })} · {SOURCE_LABEL[a.source]}
             </Txt>
           </View>
         </View>
@@ -145,9 +147,9 @@ export default function ActivityDetail() {
 
         <View style={{ flexDirection: 'row', gap: space.m }}>
           {[
-            hasRoute ? { icon: 'replay' as const, label: 'Replay 3D', go: () => router.push(`/replay/${a.id}`) } : null,
-            { icon: 'share' as const, label: 'Compartilhar', go: () => router.push({ pathname: '/share', params: { activity: a.id } }) },
-            a.distanceM > 400 && a.type !== 'stairs' ? { icon: 'people' as const, label: 'Fantasma', go: () => router.push({ pathname: '/run/setup', params: { ghost: a.id } }) } : null,
+            hasRoute ? { icon: 'replay' as const, label: t('activityScreen.replay3d'), go: () => router.push(`/replay/${a.id}`) } : null,
+            { icon: 'share' as const, label: t('common.share'), go: () => router.push({ pathname: '/share', params: { activity: a.id } }) },
+            a.distanceM > 400 && a.type !== 'stairs' ? { icon: 'people' as const, label: t('activityScreen.ghost'), go: () => router.push({ pathname: '/run/setup', params: { ghost: a.id } }) } : null,
           ]
             .filter((x) => !!x)
             .map((x) => (
@@ -170,10 +172,10 @@ export default function ActivityDetail() {
             <LandmarkArt landmark={l} progress={1} height={64} width={72} base="#2A2A2A" />
             <View style={{ flex: 1 }}>
               <Txt variant="caption" style={{ color: 'rgba(255,255,255,0.6)' }}>
-                CONTRIBUIÇÃO PARA A JORNADA
+                {t('activityScreen.contribution')}
               </Txt>
               <Txt variant="title3" tone="white">
-                +{meters(a.credit, units)} no {l.name}
+                {t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name })}
               </Txt>
             </View>
             <Icon name="chevronRight" size={14} color="rgba(255,255,255,0.4)" />
@@ -184,9 +186,9 @@ export default function ActivityDetail() {
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
             <IconTile name="people" size={40} />
             <View style={{ flex: 1 }}>
-              <Txt variant="headline">{a.ghost.won ? 'Você venceu o fantasma' : 'O fantasma venceu desta vez'}</Txt>
+              <Txt variant="headline">{a.ghost.won ? t('activityScreen.ghostWon') : t('activityScreen.ghostLost')}</Txt>
               <Txt variant="footnote" tone="secondary">
-                {ghostOf ? `Contra ${ghostOf.title.toLowerCase()} de ${shortDate(ghostOf.startedAt)}` : 'Corrida contra você mesmo'}
+                {ghostOf ? t('activityScreen.ghostAgainst', { title: displayTitle(ghostOf), date: shortDate(ghostOf.startedAt) }) : t('activityScreen.ghostSelf')}
               </Txt>
             </View>
           </Card>
@@ -195,7 +197,7 @@ export default function ActivityDetail() {
         <Card onPress={() => router.push({ pathname: '/photos/[id]', params: { id: a.id } })} style={{ gap: space.m }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
-              FOTOS DO REPLAY
+              {t('activityScreen.photos')}
             </Txt>
             <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />
           </View>
@@ -207,7 +209,7 @@ export default function ActivityDetail() {
             </ScrollView>
           ) : (
             <Txt variant="subhead" tone="secondary">
-              Adicione fotos: o Cume sugere as que você tirou durante a atividade.
+              {t('activityScreen.photosHint')}
             </Txt>
           )}
         </Card>
@@ -215,7 +217,7 @@ export default function ActivityDetail() {
         <Card onPress={() => router.push({ pathname: '/gear/pick', params: { activity: a.id } })} style={{ gap: space.m }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
-              EQUIPAMENTOS
+              {t('activityScreen.gear')}
             </Txt>
             <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />
           </View>
@@ -227,12 +229,12 @@ export default function ActivityDetail() {
             </View>
           ) : (
             <Txt variant="subhead" tone="secondary">
-              Toque para marcar tênis, relógio e outros.
+              {t('activityScreen.gearHint')}
             </Txt>
           )}
           {a.device ? (
             <Txt variant="footnote" tone="tertiary">
-              Gravado por {a.device}
+              {t('activityScreen.recordedBy', { device: a.device })}
             </Txt>
           ) : null}
         </Card>
@@ -243,7 +245,7 @@ export default function ActivityDetail() {
 
         {hasRoute && a.route!.some((p) => p.alt != null) ? (
           <View style={{ gap: space.m }}>
-            <SectionHeader title="Elevação" />
+            <SectionHeader title={t('activityScreen.elevation')} />
             <Card>
               <ElevationChart route={a.route!} width={width - space.l * 4} />
             </Card>
@@ -252,17 +254,17 @@ export default function ActivityDetail() {
 
         {splits.length > 1 ? (
           <View style={{ gap: space.m }}>
-            <SectionHeader title="Parciais" />
+            <SectionHeader title={t('activityScreen.splits')} />
             <Card style={{ gap: space.m }}>
               <View style={{ flexDirection: 'row' }}>
                 <Txt variant="label" tone="tertiary" style={{ width: 36 }}>
                   {units === 'imperial' ? 'MI' : 'KM'}
                 </Txt>
                 <Txt variant="label" tone="tertiary" style={{ flex: 1 }}>
-                  RITMO
+                  {t('activityScreen.paceCol')}
                 </Txt>
                 <Txt variant="label" tone="tertiary" style={{ width: 52, textAlign: 'right' }}>
-                  ELEV.
+                  {t('activityScreen.elevCol')}
                 </Txt>
               </View>
               {splits.map((s) => {
@@ -271,7 +273,7 @@ export default function ActivityDetail() {
                 return (
                   <View key={s.index} style={{ flexDirection: 'row', alignItems: 'center' }}>
                     <Txt mono variant="subhead" style={{ width: 36 }}>
-                      {s.meters < 950 ? `${(s.meters / 1000).toFixed(1).replace('.', ',')}` : s.index}
+                      {s.meters < 950 ? num(distanceValue(s.meters, units), 1, false) : s.index}
                     </Txt>
                     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.s }}>
                       <View style={{ flex: 1, height: 22, justifyContent: 'center' }}>
@@ -283,7 +285,7 @@ export default function ActivityDetail() {
                       </View>
                     </View>
                     <Txt mono variant="subhead" tone="secondary" style={{ width: 52, textAlign: 'right' }}>
-                      {Math.round(s.elevGainM)} m
+                      {altitude(s.elevGainM, units)}
                     </Txt>
                   </View>
                 );

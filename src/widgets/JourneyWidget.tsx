@@ -24,6 +24,14 @@ export type JourneyWidgetProps = {
   today: string;
   goal: number;
   empty: boolean;
+  /** localized, preformatted text: widgets run without the app's i18n */
+  climbedLine: string;
+  streakLabel: string;
+  streakLine: string;
+  lPick: string;
+  lTapToOpen: string;
+  lInlineEmpty: string;
+  lTodayGoal: string;
 };
 
 const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
@@ -42,7 +50,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
     );
   }
   if (env.widgetFamily === 'accessoryInline') {
-    return <Text modifiers={[widgetURL(url)]}>{p.empty ? 'Cume · escolha uma jornada' : `${p.landmark} · ${pct}`}</Text>;
+    return <Text modifiers={[widgetURL(url)]}>{p.empty ? p.lInlineEmpty : `${p.landmark} · ${pct}`}</Text>;
   }
   if (env.widgetFamily === 'accessoryRectangular') {
     return (
@@ -60,9 +68,9 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
         <Image systemName="mountain.2.fill" color={accent} size={22} />
         <Spacer />
         <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), foregroundStyle('#FFFFFF')]}>
-          Escolha sua próxima jornada
+          {p.lPick}
         </Text>
-        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>Toque para abrir o Cume</Text>
+        <Text modifiers={[font({ size: 12 }), foregroundStyle(secondary)]}>{p.lTapToOpen}</Text>
       </VStack>
     );
   }
@@ -81,7 +89,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
       </Text>
       <ProgressView value={p.progress} modifiers={[tint(accent)]} />
       <Text modifiers={[font({ size: 11, weight: 'medium' }), foregroundStyle(secondary), lineLimit(1)]}>
-        {p.climbed} de {p.total}
+        {p.climbedLine}
       </Text>
     </VStack>
   );
@@ -95,7 +103,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
         <HStack spacing={4}>
           <Image systemName="flame.fill" color={accent} size={11} />
           <Text modifiers={[font({ size: 11, weight: 'bold', design: 'rounded' }), foregroundStyle(accent)]}>
-            {`${p.streak} ${p.streak === 1 ? 'dia' : 'dias'}`}
+            {p.streakLabel}
           </Text>
         </HStack>
       </VStack>
@@ -115,7 +123,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, env: WidgetEnvironment) => {
         <Gauge value={p.goal} modifiers={[gaugeStyle('circularCapacity'), tint(accent)]}>
           <Text modifiers={[font({ size: 11, weight: 'bold', design: 'rounded' })]}>{p.today}</Text>
         </Gauge>
-        <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary)]}>Meta de hoje</Text>
+        <Text modifiers={[font({ size: 10 }), foregroundStyle(secondary)]}>{p.lTodayGoal}</Text>
         <HStack spacing={4}>
           <Image systemName="flame.fill" color={accent} size={13} />
           <Text modifiers={[font({ size: 15, weight: 'heavy', design: 'rounded' }), foregroundStyle(accent)]}>{`${p.streak}`}</Text>
@@ -137,4 +145,11 @@ export default createWidget<JourneyWidgetProps>('JourneyWidget', JourneyWidgetVi
   today: '0 km',
   goal: 0,
   empty: true,
+  climbedLine: '',
+  streakLabel: '',
+  streakLine: '',
+  lPick: 'Cume',
+  lTapToOpen: '',
+  lInlineEmpty: 'Cume',
+  lTodayGoal: '',
 });

@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "Cume verwendet deinen Standort, um Route, Distanz und Pace deiner Läufe und Spaziergänge aufzuzeichnen.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Erlaube den Standortzugriff im Hintergrund, damit deine Aktivität auch bei gesperrtem Bildschirm weiter aufgezeichnet wird.",
+    "NSLocationAlwaysUsageDescription": "Erlaube den Standortzugriff im Hintergrund, damit deine Aktivität auch bei gesperrtem Bildschirm weiter aufgezeichnet wird.",
+    "NSMotionUsageDescription": "Cume nutzt Schrittzähler und Barometer, um Laufband- und Treppentraining zu messen.",
+    "NSPhotoLibraryUsageDescription": "Cume findet die Fotos, die du während der Aktivität gemacht hast, für das Replay und speichert deine Erfolgskarten in der Mediathek.",
+    "NSPhotoLibraryAddUsageDescription": "Cume speichert deine Erfolgskarten in der Mediathek.",
+    "NSCameraUsageDescription": "Mach während der Aktivität Fotos – sie erscheinen im Replay genau an der Stelle der Strecke.",
+    "NSHealthShareUsageDescription": "Cume liest deine Läufe, Spaziergänge und Wanderungen, um jeden Schritt in Höhenmeter auf deiner Reise zu verwandeln, sowie Herzfrequenz und Uhrdaten für Zonen und Leistung.",
+    "NSHealthUpdateUsageDescription": "Cume speichert die in der App aufgezeichneten Aktivitäten in Health – mit Distanz, Schritten, Pausen, Zwischenzeiten und Route."
+  }
+}

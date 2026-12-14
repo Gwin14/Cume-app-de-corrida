@@ -17,6 +17,7 @@ import { Button, Icon, PressableScale, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
 import { noteShare } from '@/domain/engine';
 import { dist, distLabel, distUnit, duration, meters, pace, paceUnit, shortDate } from '@/domain/format';
+import { t } from '@/i18n';
 import { buildTrack, metersAtTime } from '@/domain/replay';
 import { screenRecorder, type RecordRegion } from '@/services/screenRecorder';
 import { useActivities } from '@/store/activities';
@@ -24,11 +25,12 @@ import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { easeOut, space, useColors } from '@/theme';
+import { displayTitle } from '@/services/health';
 
 const W60 = 'rgba(255,255,255,0.6)';
-const LOOKS: { id: MapLook; label: string }[] = [
-  { id: 'satellite', label: 'Satélite' },
-  { id: 'map', label: 'Mapa' },
+const LOOKS: { id: MapLook; label: () => string }[] = [
+  { id: 'satellite', label: () => t('replay.satellite') },
+  { id: 'map', label: () => t('replay.map') },
 ];
 /** space under the video frame for the "recording" line (never recorded) */
 const REC_BAR = 56;
@@ -94,7 +96,7 @@ export default function Replay() {
     setRegion(null);
     setDone(false);
     setRec('arming');
-  }, []);
+  }, [setRegion, setDone, setRec]);
 
   const cancelExport = useCallback(() => {
     setRec('off');
@@ -120,7 +122,7 @@ export default function Replay() {
         if (!alive) return;
         setRec('off');
         setDone(true);
-        toast({ icon: 'info', tone: 'neutral', title: 'Gravação não iniciada', message: 'Permita a gravação de tela para exportar o vídeo.' });
+        toast({ icon: 'info', tone: 'neutral', title: t('replay.notStarted'), message: t('replay.notStartedMsg') });
       });
     return () => {
       alive = false;
@@ -143,17 +145,17 @@ export default function Replay() {
       setPreview(uri);
     } catch {
       setRec('off');
-      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível gerar o vídeo' });
+      toast({ icon: 'info', tone: 'neutral', title: t('replay.videoFailed') });
     }
-  }, []);
+  }, [setRec, setPreview]);
 
   const sharePreview = useCallback(async (uri: string) => {
     try {
-      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: 'Compartilhar replay' });
+      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: t('replay.shareTitle') });
       const unlocked = noteShare();
-      if (unlocked.length) toast({ icon: 'trophy', title: 'Conquista desbloqueada', message: 'Inspiração: você compartilhou sua primeira conquista.' });
+      if (unlocked.length) toast({ icon: 'trophy', title: t('replay.unlocked'), message: t('replay.unlockedMsg') });
     } catch {
-      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível compartilhar o vídeo' });
+      toast({ icon: 'info', tone: 'neutral', title: t('replay.shareFailed') });
     }
   }, []);
 
@@ -166,8 +168,8 @@ export default function Replay() {
   if (!a || track.points.length < 2) {
     return (
       <View style={{ flex: 1, backgroundColor: c.night, alignItems: 'center', justifyContent: 'center', gap: space.l }}>
-        <Txt tone="white">Esta atividade não tem rota para o replay.</Txt>
-        <Button label="Fechar" full={false} variant="onDark" onPress={() => router.back()} />
+        <Txt tone="white">{t('replay.noRoute')}</Txt>
+        <Button label={t('common.close')} full={false} variant="onDark" onPress={() => router.back()} />
       </View>
     );
   }
@@ -190,23 +192,23 @@ export default function Replay() {
     ? { position: 'absolute' as const, top: frameTop, left: (W - fw) / 2, width: fw, height: fh, overflow: 'hidden' as const }
     : { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
 
-  const autoHeadline = l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units);
+  const autoHeadline = l && a.credit > 0 ? t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name }) : distLabel(a.distanceM, units);
   const headline = a.videoTitle?.trim() || autoHeadline;
   // the title is burned into the frames: changing it after recording means recording again
   const editTitle = (then?: () => void) =>
     Alert.prompt(
-      'Título do vídeo',
-      'Aparece no topo do vídeo e do cartão de compartilhar.',
+      t('replay.videoTitle'),
+      t('replay.videoTitleHint'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         ...(a.videoTitle
-          ? [{ text: 'Restaurar padrão', onPress: () => (updateActivity(a.id, { videoTitle: undefined }), then?.()) }]
+          ? [{ text: t('replay.restore'), onPress: () => (updateActivity(a.id, { videoTitle: undefined }), then?.()) }]
           : []),
         {
-          text: 'Salvar',
+          text: t('common.save'),
           isPreferred: true,
-          onPress: (t?: string) => {
-            const v = t?.trim().slice(0, 60);
+          onPress: (input?: string) => {
+            const v = input?.trim().slice(0, 60);
             updateActivity(a.id, { videoTitle: v && v !== autoHeadline ? v : undefined });
             then?.();
           },
@@ -275,9 +277,9 @@ export default function Replay() {
               <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.18)', paddingTop: fw * 0.035 }}>
                 {(
                   [
-                    ['Distância', distLabel(shown.mNow, units, 2)],
-                    ['Tempo', duration(shown.tNow)],
-                    [`Ritmo ${paceUnit(units)}`, pace(shown.tNow, shown.mNow, units)],
+                    [t('stat.distance'), distLabel(shown.mNow, units, 2)],
+                    [t('stat.time'), duration(shown.tNow)],
+                    [t('stat.pace', { unit: paceUnit(units) }), pace(shown.tNow, shown.mNow, units)],
                   ] as const
                 ).map(([k, v], j) => (
                   <View key={k} style={{ flex: 1, gap: fw * 0.01, paddingLeft: j ? fw * 0.03 : 0 }}>
@@ -304,12 +306,12 @@ export default function Replay() {
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom, height: REC_BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.m }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: rec === 'recording' ? '#FF453A' : W60 }} />
           <Txt variant="footnote" style={{ color: '#FFFFFF' }}>
-            {rec === 'arming' ? 'Preparando vídeo…' : rec === 'recording' ? 'Gravando replay' : 'Finalizando vídeo…'}
+            {rec === 'arming' ? t('replay.arming') : rec === 'recording' ? t('replay.recording') : t('replay.finishing')}
           </Txt>
           {rec !== 'finishing' ? (
-            <PressableScale onPress={cancelExport} accessibilityLabel="Cancelar vídeo" scaleTo={0.94} style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
+            <PressableScale onPress={cancelExport} accessibilityLabel={t('replay.cancelVideo')} scaleTo={0.94} style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
               <Txt variant="footnote" weight="600" style={{ color: '#FFFFFF' }}>
-                Cancelar
+                {t('common.cancel')}
               </Txt>
             </PressableScale>
           ) : null}
@@ -323,14 +325,14 @@ export default function Replay() {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <PressableScale
                 onPress={() => router.back()}
-                accessibilityLabel="Fechar"
+                accessibilityLabel={t('common.close')}
                 scaleTo={0.94}
                 style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}
               >
                 <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
               </PressableScale>
               <Txt variant="headline" tone="white" numberOfLines={1} style={{ flex: 1, marginHorizontal: space.m }} align="center">
-                {a.title}
+                {displayTitle(a)}
               </Txt>
               <View style={{ width: 36 }} />
             </View>
@@ -347,7 +349,7 @@ export default function Replay() {
                     style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? c.accent : 'transparent' }}
                   >
                     <Txt variant="footnote" weight="600" style={{ color: on ? c.onAccent : '#FFFFFF' }}>
-                      {o.label}
+                      {o.label()}
                     </Txt>
                   </PressableScale>
                 );
@@ -366,16 +368,16 @@ export default function Replay() {
                         E NA SUA JORNADA
                       </Txt>
                       <Txt variant="title2" tone="white">
-                        +{meters(a.credit, units)} no {l.name}
+                        {t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name })}
                       </Txt>
                     </View>
                   </View>
                 ) : null}
                 {canEditTitle ? (
-                  <PressableScale onPress={() => editTitle()} accessibilityRole="button" accessibilityLabel={`Título do vídeo: ${headline}. Editar`} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s }}>
+                  <PressableScale onPress={() => editTitle()} accessibilityRole="button" accessibilityLabel={t('replay.editTitleA11y', { title: headline })} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s }}>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Txt variant="caption" style={{ color: W60 }}>
-                        TÍTULO DO VÍDEO
+                        {t('replay.videoTitleCaps')}
                       </Txt>
                       <Txt variant="headline" tone="white" numberOfLines={1}>
                         {headline}
@@ -384,11 +386,11 @@ export default function Replay() {
                     <Icon name="pencil" size={16} color="#FFFFFF" />
                   </PressableScale>
                 ) : null}
-                {screenRecorder.available ? <Button label="Compartilhar vídeo" icon="share" onPress={startExport} /> : null}
+                {screenRecorder.available ? <Button label={t('replay.shareVideo')} icon="share" onPress={startExport} /> : null}
                 <View style={{ flexDirection: 'row', gap: space.m }}>
-                  <Button label="Repetir" icon="replay" variant="onDark" style={{ flex: 1 }} onPress={replay} />
+                  <Button label={t('replay.again')} icon="replay" variant="onDark" style={{ flex: 1 }} onPress={replay} />
                   <Button
-                    label={screenRecorder.available ? 'Imagem' : 'Compartilhar'}
+                    label={screenRecorder.available ? t('replay.image') : t('common.share')}
                     icon={screenRecorder.available ? 'photo' : 'share'}
                     variant={screenRecorder.available ? 'onDark' : 'primary'}
                     style={{ flex: 1 }}
@@ -454,18 +456,18 @@ function VideoPreview({ uri, onClose, onShare, onEditTitle }: { uri: string; onC
   return (
     <Animated.View entering={FadeIn.duration(220)} style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', paddingTop: insets.top + space.s, paddingBottom: Math.max(insets.bottom, space.l) + space.s }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.l, height: 44 }}>
-        <PressableScale onPress={onClose} accessibilityLabel="Descartar vídeo" scaleTo={0.94} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
+        <PressableScale onPress={onClose} accessibilityLabel={t('replay.discard')} scaleTo={0.94} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
         </PressableScale>
         <Txt variant="headline" tone="white" align="center" style={{ flex: 1 }}>
-          Seu replay
+          {t('replay.yours')}
         </Txt>
         <View style={{ width: 36 }} />
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <PressableScale
           onPress={() => (isPlaying ? player.pause() : player.currentTime >= player.duration - 0.1 ? player.replay() : player.play())}
-          accessibilityLabel={isPlaying ? 'Pausar' : 'Reproduzir'}
+          accessibilityLabel={isPlaying ? t('replay.pause') : t('replay.play')}
           scaleTo={0.99}
           style={{ width: vw, height: vh, borderRadius: 20, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: '#111111' }}
         >
@@ -480,10 +482,10 @@ function VideoPreview({ uri, onClose, onShare, onEditTitle }: { uri: string; onC
         </PressableScale>
       </View>
       <View style={{ paddingHorizontal: space.xl, gap: space.m }}>
-        <Button label="Compartilhar" icon="share" onPress={onShare} />
+        <Button label={t('common.share')} icon="share" onPress={onShare} />
         <View style={{ flexDirection: 'row', gap: space.m }}>
-          <Button label="Assistir de novo" icon="replay" variant="onDark" style={{ flex: 1 }} onPress={() => player.replay()} />
-          {onEditTitle ? <Button label="Editar título" icon="pencil" variant="onDark" style={{ flex: 1 }} onPress={onEditTitle} /> : null}
+          <Button label={t('replay.watchAgain')} icon="replay" variant="onDark" style={{ flex: 1 }} onPress={() => player.replay()} />
+          {onEditTitle ? <Button label={t('replay.editTitle')} icon="pencil" variant="onDark" style={{ flex: 1 }} onPress={onEditTitle} /> : null}
         </View>
       </View>
     </Animated.View>

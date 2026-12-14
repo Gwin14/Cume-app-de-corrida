@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "Cume usa tu ubicación para registrar la ruta, la distancia y el ritmo de tus carreras y caminatas.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Permite la ubicación en segundo plano para seguir registrando tu actividad con la pantalla bloqueada.",
+    "NSLocationAlwaysUsageDescription": "Permite la ubicación en segundo plano para seguir registrando tu actividad con la pantalla bloqueada.",
+    "NSMotionUsageDescription": "Cume usa el podómetro y el barómetro para medir cinta y escaleras.",
+    "NSPhotoLibraryUsageDescription": "Cume encuentra las fotos que tomaste durante la actividad para ponerlas en la repetición y guarda tus tarjetas de logros en la fototeca.",
+    "NSPhotoLibraryAddUsageDescription": "Cume guarda tus tarjetas de logros en la fototeca.",
+    "NSCameraUsageDescription": "Toma fotos durante la actividad para que aparezcan en la repetición, en el punto exacto del recorrido.",
+    "NSHealthShareUsageDescription": "Cume lee tus carreras, caminatas y rutas de senderismo para convertir cada paso en altitud en tu viaje, y la frecuencia cardiaca y las métricas de tu reloj para mostrar zonas y rendimiento.",
+    "NSHealthUpdateUsageDescription": "Cume guarda en Salud las actividades que grabas en la app, con distancia, pasos, pausas, parciales y la ruta."
+  }
+}

@@ -7,9 +7,11 @@
 import * as Notifications from 'expo-notifications';
 
 import { getLandmark } from '@/data/landmarks';
-import { addDays, dayKey, fromDayKey, meters } from '@/domain/format';
+import { addDays, dayKey, distLabel, fromDayKey, meters, pct as fmtPct } from '@/domain/format';
 import { todayActivities } from '@/domain/gamification';
 import { nextCheckpointIndex } from '@/domain/journey';
+import { activeInstances, countdownLabel, seasonProgress, seasonTitle } from '@/domain/seasons';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
@@ -45,38 +47,49 @@ function pick<T>(arr: T[], seed: number): T {
 function lines(dayOffset: number): { title: string; body: string }[] {
   const j = useJourney.getState();
   const g = useGame.getState();
-  const name = useProfile.getState().name;
+  const { name, units } = useProfile.getState();
   const cur = j.currentId ? j.journeys[j.currentId] : undefined;
   const l = cur ? getLandmark(cur.id) : undefined;
   const streak = g.streak.current + (dayOffset > 0 ? dayOffset : 0);
-  const hi = name ? `${name}, ` : '';
   const out: { title: string; body: string }[] = [];
+
+  // A season running out is the strongest nudge: put it first, twice, so it wins the draw more often.
+  const when = Date.now() + dayOffset * 86400000;
+  for (const inst of activeInstances(when)) {
+    if (g.seasons[inst.key]) continue;
+    const sp = seasonProgress(inst, useActivities.getState().items);
+    if (sp.done) continue;
+    const msg = {
+      title: t('notif.season', { title: seasonTitle(inst.season.id), left: countdownLabel(inst.end, when) }),
+      body: t('notif.seasonBody', { d: distLabel(sp.remainingKm * 1000, units, 0) }),
+    };
+    out.push(msg, msg);
+  }
 
   if (l && cur && !cur.completedAt) {
     const next = l.checkpoints[nextCheckpointIndex(l, cur.progress)];
     if (next) {
       out.push({
-        title: `${l.name} está te esperando`,
-        body: `Faltam ${meters(Math.max(0, next.at - cur.progress))} até ${next.name}. Bora?`,
+        title: t('notif.waiting', { name: l.name }),
+        body: t('notif.waitingBody', { m: meters(Math.max(0, next.at - cur.progress), units), next: next.name }),
       });
       out.push({
-        title: `Próxima parada: ${next.name}`,
-        body: `${hi}uma volta no quarteirão já te deixa mais perto.`,
+        title: t('notif.nextStop', { name: next.name }),
+        body: name ? t('notif.nextStopBodyName', { name }) : t('notif.nextStopBody'),
       });
     }
-    const pct = Math.round((cur.progress / l.total) * 100);
-    out.push({ title: `${pct}% de ${l.name}`, body: 'Cada passo de hoje conta lá em cima.' });
+    out.push({ title: t('notif.pctOf', { pct: fmtPct(cur.progress / l.total), name: l.name }), body: t('notif.pctBody') });
   }
   if (streak > 1) {
     out.push({
-      title: `${streak} dias seguidos`,
-      body: 'Não deixa a sequência esfriar — 10 minutos resolvem.',
+      title: t('notif.streak', { days: t('common.days', { count: streak }) }),
+      body: t('notif.streakBody'),
     });
   }
   out.push(
-    { title: 'Hora de subir', body: `${hi}seu tênis está olhando pra você.` },
-    { title: 'A montanha não vai se escalar sozinha', body: 'Que tal um trote leve hoje?' },
-    { title: 'Missões do dia liberadas', body: 'Três missões novas te esperando no Cume.' },
+    { title: t('notif.climb'), body: name ? t('notif.climbBodyName', { name }) : t('notif.climbBody') },
+    { title: t('notif.mountain'), body: t('notif.mountainBody') },
+    { title: t('notif.quests'), body: t('notif.questsBody') },
   );
   return out;
 }
@@ -117,8 +130,8 @@ export async function rescheduleReminders() {
     if (!movedToday && g.streak.current > 0 && saver.getTime() > now.getTime() + 60_000) {
       await Notifications.scheduleNotificationAsync({
         content: {
-          title: `Sua sequência de ${g.streak.current} dias está em risco`,
-          body: g.oxygen > 0 ? 'Você tem cilindro de oxigênio, mas que tal guardar ele? 10 min já salvam o dia.' : 'Ainda dá tempo: 10 minutos de caminhada salvam o dia.',
+          title: t('notif.risk', { days: t('common.days', { count: g.streak.current }) }),
+          body: g.oxygen > 0 ? t('notif.riskOxygen') : t('notif.riskNoOxygen'),
           data: { tag: TAG, url: 'cume://run' },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: saver },

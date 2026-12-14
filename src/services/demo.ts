@@ -1,6 +1,7 @@
 import type { NewActivity } from '@/domain/engine';
 import { computeSplits, elevationGain, estimateCalories } from '@/domain/geo';
 import type { ActivityType, RoutePoint } from '@/domain/types';
+import { t } from '@/i18n';
 
 /** Parque Ibirapuera, São Paulo — default stage for simulated routes. */
 export const DEMO_CENTER = { lat: -23.5874, lng: -46.6576 };
@@ -70,11 +71,11 @@ export function demoActivity(
   const durationSec = route[route.length - 1].t / 1000;
   const gain = elevationGain(route.map((p) => p.alt ?? 0));
   const names: Record<ActivityType, string> = {
-    run: 'Corrida no parque',
-    walk: 'Caminhada leve',
-    hike: 'Trilha de fim de semana',
-    treadmill: 'Esteira',
-    stairs: 'Escadas',
+    run: t('services.demoRun'),
+    walk: t('services.demoWalk'),
+    hike: t('services.demoHike'),
+    treadmill: t('activity.type.treadmill'),
+    stairs: t('activity.type.stairs'),
   };
   return {
     type,

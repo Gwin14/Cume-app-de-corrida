@@ -7,6 +7,7 @@ import { computeSplits, cumulativeDistances, elevationGain, estimateCalories } f
 import type { ActivityType, RoutePoint } from '@/domain/types';
 
 import { titleFor } from './health';
+import { t } from '@/i18n';
 
 const arr = <T,>(x: T | T[] | undefined | null): T[] => (x == null ? [] : Array.isArray(x) ? x : [x]);
 
@@ -52,7 +53,7 @@ export function parseGPX(xml: string): NewActivity[] {
   const p = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', parseAttributeValue: true });
   const doc = p.parse(xml);
   const gpx = doc.gpx;
-  if (!gpx) throw new Error('Arquivo GPX inválido');
+  if (!gpx) throw new Error(t('services.badGpx'));
   const out: NewActivity[] = [];
   for (const trk of arr(gpx.trk)) {
     const raw = arr(trk.trkseg).flatMap((seg: { trkpt?: unknown }) => arr(seg.trkpt as Record<string, unknown>[]));
@@ -75,7 +76,7 @@ export function parseTCX(xml: string): NewActivity[] {
   const p = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_' });
   const doc = p.parse(xml);
   const acts = arr(doc?.TrainingCenterDatabase?.Activities?.Activity);
-  if (!acts.length) throw new Error('Arquivo TCX inválido');
+  if (!acts.length) throw new Error(t('services.badTcx'));
   const out: NewActivity[] = [];
   for (const act of acts) {
     const laps = arr(act.Lap);
@@ -120,7 +121,7 @@ export async function pickAndParseFiles(): Promise<{ activities: NewActivity[]; 
       const lower = asset.name.toLowerCase();
       if (lower.endsWith('.tcx') || text.includes('TrainingCenterDatabase')) activities.push(...parseTCX(text));
       else if (lower.endsWith('.gpx') || text.includes('<gpx')) activities.push(...parseGPX(text));
-      else errors.push(`${asset.name}: formato não suportado (use .gpx ou .tcx)`);
+      else errors.push(t('services.badFormat', { file: asset.name }));
     } catch (e) {
       errors.push(`${asset.name}: ${(e as Error).message}`);
     }

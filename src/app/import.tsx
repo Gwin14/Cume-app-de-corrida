@@ -7,11 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { Button, Card, Chip, Icon, IconTile, PressableScale, Txt } from '@/components/ui';
 import { commitActivities, type NewActivity } from '@/domain/engine';
-import { plural } from '@/domain/format';
+import { altUnit, distUnit, FT, MI } from '@/domain/format';
 import { estimateCalories } from '@/domain/geo';
 import type { ActivityType } from '@/domain/types';
+import { t } from '@/i18n';
 import { isExpoGo } from '@/services/env';
-import { dedupe, nativeHealthName, nativeHealthProvider, titleFor } from '@/services/health';
+import { dedupe, healthName, nativeHealthProvider, titleFor } from '@/services/health';
 import { pickAndParseFiles } from '@/services/importers';
 import { syncHealth, type SyncResult } from '@/services/sync';
 import { useActivities } from '@/store/activities';
@@ -33,7 +34,7 @@ function Source({ icon, iconBg, iconColor, title, subtitle, onPress, busy, disab
           {subtitle}
         </Txt>
       </View>
-      {busy ? <Txt variant="footnote" tone="secondary">Importando…</Txt> : <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />}
+      {busy ? <Txt variant="footnote" tone="secondary">{t('import.importing')}</Txt> : <Icon name="chevronRight" size={13} color={c.tertiaryLabel} weight="bold" />}
     </Card>
   );
 }
@@ -59,7 +60,7 @@ export default function ImportScreen() {
       return;
     }
     if (!r.imported) {
-      toast({ icon: 'checkCircle', tone: 'neutral', title: 'Tudo em dia', message: `Nenhuma atividade nova em ${label}.` });
+      toast({ icon: 'checkCircle', tone: 'neutral', title: t('import.upToDate'), message: t('import.nothingNew', { source: label }) });
       return;
     }
     router.replace({ pathname: '/run/summary/[id]', params: { id: r.ids[r.ids.length - 1], batch: '1' } });
@@ -69,7 +70,7 @@ export default function ImportScreen() {
     setBusy(demo ? 'demo' : 'health');
     const r = await syncHealth({ interactive: !demo, demo });
     setBusy(null);
-    finish(r, demo ? 'exemplos' : nativeHealthName);
+    finish(r, demo ? t('import.sourceDemo') : healthName());
   };
 
   const fromFiles = async () => {
@@ -77,11 +78,11 @@ export default function ImportScreen() {
     try {
       const { activities, errors, files } = await pickAndParseFiles();
       if (!files) return;
-      if (errors.length) toast({ icon: 'info', tone: 'neutral', title: `${errors.length} ${plural(errors.length, 'arquivo ignorado', 'arquivos ignorados')}`, message: errors[0] });
+      if (errors.length) toast({ icon: 'info', tone: 'neutral', title: t('import.skipped', { count: errors.length }), message: errors[0] });
       const fresh = dedupe(activities, useActivities.getState().items);
       const res = commitActivities(fresh);
       if (fresh.length) useGame.getState().bump('imports', fresh.length);
-      finish({ imported: fresh.length, ids: res.ids }, 'arquivos');
+      finish({ imported: fresh.length, ids: res.ids }, t('import.sourceFiles'));
     } finally {
       setBusy(null);
     }
@@ -90,7 +91,8 @@ export default function ImportScreen() {
   const num = (s: string) => Number(s.replace(',', '.'));
   const validManual = num(km) > 0 && num(min) > 0;
   const saveManual = () => {
-    const distanceM = num(km) * 1000;
+    const imperial = p.units === 'imperial';
+    const distanceM = num(km) * (imperial ? MI : 1000);
     const durationSec = num(min) * 60;
     const n: NewActivity = {
       type,
@@ -99,11 +101,11 @@ export default function ImportScreen() {
       startedAt: date.getTime(),
       durationSec,
       distanceM,
-      elevationGainM: Math.max(0, num(elev) || 0),
+      elevationGainM: Math.max(0, (num(elev) || 0) * (imperial ? FT : 1)),
       calories: estimateCalories(type, durationSec, distanceM, p.weightKg),
     };
     const res = commitActivities([n]);
-    finish({ imported: 1, ids: res.ids }, 'manual');
+    finish({ imported: 1, ids: res.ids }, t('import.sourceManual'));
   };
 
   const input = { height: 48, borderRadius: radius.tile, borderCurve: 'continuous' as const, backgroundColor: c.tertiaryFill, paddingHorizontal: space.m, color: c.label, fontSize: 17 };
@@ -111,13 +113,13 @@ export default function ImportScreen() {
   return (
     <KeyboardAvoidingView behavior={process.env.EXPO_OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: c.groupedBackground }}>
       <View style={{ paddingTop: space.l, paddingHorizontal: space.l, paddingBottom: space.s, flexDirection: 'row', alignItems: 'center' }}>
-        <PressableScale onPress={() => (manual ? setManual(false) : router.back())} accessibilityLabel={manual ? 'Voltar' : 'Fechar'} hitSlop={10} style={{ paddingVertical: 6 }}>
+        <PressableScale onPress={() => (manual ? setManual(false) : router.back())} accessibilityLabel={manual ? t('common.back') : t('common.close')} hitSlop={10} style={{ paddingVertical: 6 }}>
           <Txt variant="body" tone="accent">
-            {manual ? 'Voltar' : 'Fechar'}
+            {manual ? t('common.back') : t('common.close')}
           </Txt>
         </PressableScale>
         <Txt variant="headline" style={{ flex: 1 }} align="center">
-          {manual ? 'Atividade manual' : 'Importar'}
+          {manual ? t('import.manualTitle') : t('import.title')}
         </Txt>
         <View style={{ width: 52 }} />
       </View>
@@ -125,47 +127,45 @@ export default function ImportScreen() {
       {!manual ? (
         <ScrollView contentContainerStyle={{ padding: space.l, gap: space.m, paddingBottom: insets.bottom + space.xl }}>
           <Txt variant="callout" tone="secondary" style={{ marginBottom: space.s, paddingHorizontal: space.xs }}>
-            Tudo o que você já fez conta para a sua montanha. Atividades repetidas são ignoradas automaticamente.
+            {t('import.intro')}
           </Txt>
           <Source
             icon="health"
-           
-           
-            title={nativeHealthName}
-            subtitle={native ? 'Corridas, caminhadas e trilhas do relógio e de outros apps.' : isExpoGo ? 'Disponível no app instalado (build de desenvolvimento). No Expo Go, use os exemplos abaixo.' : 'Indisponível neste aparelho.'}
+            title={healthName()}
+            subtitle={native ? t('import.healthSub') : isExpoGo ? t('import.healthExpoGo') : t('import.healthUnavailable')}
             onPress={() => fromHealth(false)}
             busy={busy === 'health'}
             disabled={!native}
           />
           <Source
             icon="fileImport"
-            title="Arquivos GPX ou TCX"
-            subtitle="Exporte do Strava, Garmin, Nike Run Club, Coros ou Polar e escolha os arquivos."
+            title={t('import.files')}
+            subtitle={t('import.filesSub')}
             onPress={fromFiles}
             busy={busy === 'files'}
           />
-          <Source icon="pencil" title="Adicionar manualmente" subtitle="Esqueceu de gravar? Informe distância e tempo." onPress={() => setManual(true)} />
+          <Source icon="pencil" title={t('import.manual')} subtitle={t('import.manualSub')} onPress={() => setManual(true)} />
           <Source
             icon="wand"
-            title="Treinos de exemplo"
-            subtitle="Três semanas de corridas e caminhadas para experimentar o app."
+            title={t('import.demo')}
+            subtitle={t('import.demoSub')}
             onPress={() => fromHealth(true)}
             busy={busy === 'demo'}
           />
           <Txt variant="footnote" tone="tertiary" style={{ marginTop: space.s, paddingHorizontal: space.xs }}>
-            No Strava: Configurações › Minha conta › Baixar ou excluir conta, ou “Exportar GPX” em cada atividade. No Garmin Connect: atividade › engrenagem › Exportar para TCX.
+            {t('import.howTo')}
           </Txt>
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: insets.bottom + space.xl }} keyboardShouldPersistTaps="handled">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
-            {TYPES.map((t) => (
-              <Chip key={t} label={TYPE_LABEL[t]} icon={TYPE_ICON[t]} selected={type === t} onPress={() => setType(t)} />
+            {TYPES.map((k) => (
+              <Chip key={k} label={TYPE_LABEL[k]} icon={TYPE_ICON[k]} selected={type === k} onPress={() => setType(k)} />
             ))}
           </ScrollView>
           <Card style={{ gap: space.l }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Txt variant="body">Quando</Txt>
+              <Txt variant="body">{t('import.when')}</Txt>
               <DateTimePicker
                 value={date}
                 mode="datetime"
@@ -178,25 +178,25 @@ export default function ImportScreen() {
             <View style={{ flexDirection: 'row', gap: space.m }}>
               <View style={{ flex: 1, gap: space.xs }}>
                 <Txt variant="footnote" tone="secondary">
-                  Distância (km)
+                  {t('import.distance', { unit: distUnit(p.units) })}
                 </Txt>
                 <TextInput style={input} keyboardType="decimal-pad" placeholder="5,0" placeholderTextColor={c.tertiaryLabel} onChangeText={setKm} returnKeyType="next" />
               </View>
               <View style={{ flex: 1, gap: space.xs }}>
                 <Txt variant="footnote" tone="secondary">
-                  Duração (min)
+                  {t('import.duration')}
                 </Txt>
                 <TextInput style={input} keyboardType="number-pad" placeholder="30" placeholderTextColor={c.tertiaryLabel} onChangeText={setMin} />
               </View>
             </View>
             <View style={{ gap: space.xs }}>
               <Txt variant="footnote" tone="secondary">
-                Subida acumulada (m) · opcional
+                {t('import.climb', { unit: altUnit(p.units) })}
               </Txt>
               <TextInput style={input} keyboardType="number-pad" placeholder="0" placeholderTextColor={c.tertiaryLabel} onChangeText={setElev} />
             </View>
           </Card>
-          <Button label="Salvar atividade" icon="check" disabled={!validManual} onPress={saveManual} />
+          <Button label={t('import.save')} icon="check" disabled={!validManual} onPress={saveManual} />
         </ScrollView>
       )}
     </KeyboardAvoidingView>

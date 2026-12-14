@@ -3,9 +3,10 @@
  * No-op in Expo Go.
  */
 import { getLandmark } from '@/data/landmarks';
-import { distLabel, meters, num } from '@/domain/format';
+import { distLabel, meters } from '@/domain/format';
 import { todayActivities } from '@/domain/gamification';
 import { nextCheckpointIndex } from '@/domain/journey';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
@@ -39,13 +40,24 @@ export function widgetProps(): JourneyWidgetProps {
   const g = useGame.getState();
   const cur = j.currentId ? j.journeys[j.currentId] : undefined;
   const l = cur ? getLandmark(cur.id) : undefined;
-  const today = todayActivities(useActivities.getState().items);
-  const todayM = today.reduce((s, a) => s + a.distanceM, 0);
-  const todaySec = today.reduce((s, a) => s + a.durationSec, 0);
+  const todays = todayActivities(useActivities.getState().items);
+  const todayM = todays.reduce((s, a) => s + a.distanceM, 0);
+  const todaySec = todays.reduce((s, a) => s + a.durationSec, 0);
   const goal =
     p.dailyGoal.kind === 'distance' ? todayM / p.dailyGoal.value : todaySec / 60 / p.dailyGoal.value;
+  const labels = {
+    streakLabel: t('common.days', { count: g.streak.current }),
+    lPick: t('widget.pickTitle'),
+    lTapToOpen: t('widget.tapToOpen'),
+    lInlineEmpty: t('widget.inlineEmpty'),
+    lTodayGoal: t('widget.todayGoal'),
+  };
+  const today = p.dailyGoal.kind === 'distance' ? distLabel(todayM, p.units, 1) : t('common.min', { n: Math.round(todaySec / 60) });
   if (!l || !cur || cur.completedAt) {
     return {
+      ...labels,
+      climbedLine: '',
+      streakLine: '',
       landmark: l?.name ?? 'Cume',
       place: '',
       icon: 'mountain.2.fill',
@@ -54,34 +66,39 @@ export function widgetProps(): JourneyWidgetProps {
       total: '',
       next: '',
       streak: g.streak.current,
-      today: distLabel(todayM, p.units, 1),
+      today,
       goal: Math.min(1, goal),
       empty: true,
     };
   }
   const ni = nextCheckpointIndex(l, cur.progress);
   const next = l.checkpoints[ni];
+  const climbed = meters(cur.progress, p.units);
+  const total = meters(l.total, p.units);
   return {
+    ...labels,
+    climbedLine: t('widget.climbedOf', { climbed, total }),
+    streakLine: t('widget.streakLine', { climbed, total, days: labels.streakLabel }),
     landmark: l.name,
     place: l.place,
     icon: ICON[l.kind],
     progress: Math.min(1, cur.progress / l.total),
-    climbed: meters(cur.progress),
-    total: meters(l.total),
-    next: next ? `Próximo: ${next.name} · faltam ${meters(Math.max(0, next.at - cur.progress))}` : '',
+    climbed,
+    total,
+    next: next ? t('widget.next', { name: next.name, m: meters(Math.max(0, next.at - cur.progress), p.units) }) : '',
     streak: g.streak.current,
-    today: p.dailyGoal.kind === 'distance' ? `${num(todayM / 1000, 1)} km` : `${Math.round(todaySec / 60)} min`,
+    today,
     goal: Math.min(1, goal),
     empty: false,
   };
 }
 
-let t: ReturnType<typeof setTimeout> | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
 export function syncWidgets() {
   const w = getWidget();
   if (!w) return;
-  if (t) clearTimeout(t);
-  t = setTimeout(() => {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
     try {
       w.updateSnapshot(widgetProps());
     } catch (e) {

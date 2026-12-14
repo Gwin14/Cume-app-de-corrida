@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "Cume usa la tua posizione per registrare percorso, distanza e passo delle tue corse e camminate.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Consenti la posizione in background per continuare a registrare l’attività con lo schermo bloccato.",
+    "NSLocationAlwaysUsageDescription": "Consenti la posizione in background per continuare a registrare l’attività con lo schermo bloccato.",
+    "NSMotionUsageDescription": "Cume usa il contapassi e il barometro per misurare tapis roulant e scale.",
+    "NSPhotoLibraryUsageDescription": "Cume trova le foto scattate durante l’attività per inserirle nel replay e salva le tue card dei traguardi nella libreria.",
+    "NSPhotoLibraryAddUsageDescription": "Cume salva le tue card dei traguardi nella libreria foto.",
+    "NSCameraUsageDescription": "Scatta foto durante l’attività: appariranno nel replay, nel punto esatto del percorso.",
+    "NSHealthShareUsageDescription": "Cume legge corse, camminate ed escursioni per trasformare ogni passo in altitudine nel tuo viaggio, oltre a frequenza cardiaca e metriche dell’orologio per mostrare zone e prestazioni.",
+    "NSHealthUpdateUsageDescription": "Cume salva in Salute le attività registrate nell’app, con distanza, passi, pause, parziali e percorso."
+  }
+}

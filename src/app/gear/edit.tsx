@@ -5,9 +5,13 @@ import { Alert, ScrollView, TextInput, View } from 'react-native';
 
 import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { Button, Chip, Divider, Group, ListRow, SegmentedControl, Toggle, Txt } from '@/components/ui';
+import { distLabel } from '@/domain/format';
 import type { ActivityType, Gear, GearKind } from '@/domain/types';
+import { localeTag, t } from '@/i18n';
+import { healthName } from '@/services/health';
 import { useActivities } from '@/store/activities';
-import { autoGear, useGear } from '@/store/gear';
+import { autoGear, gearKindLabel, useGear } from '@/store/gear';
+import { useProfile } from '@/store/profile';
 import { uid } from '@/store/storage';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
@@ -19,6 +23,7 @@ const LIMITS_KM = [0, 500, 700, 900];
 /** Add or edit a piece of gear. */
 export default function GearEdit() {
   const c = useColors();
+  const units = useProfile((s) => s.units);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useGear((s) => s.items.find((g) => g.id === id));
   const acts = useActivities((s) => s.items);
@@ -33,12 +38,12 @@ export default function GearEdit() {
   // devices Apple Health reported for imported workouts (watches, apps)
   const devices = useMemo(() => [...new Set(acts.map((a) => a.device).filter((d): d is string => !!d))], [acts]);
 
-  const toggleType = (t: ActivityType) => setDefaultFor((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
+  const toggleType = (k: ActivityType) => setDefaultFor((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
 
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed) {
-      Alert.alert('Dê um nome', 'Por exemplo: Nike Pegasus 41 ou Apple Watch.');
+      Alert.alert(t('gear.nameIt'), t('gear.nameItMsg'));
       return;
     }
     const g: Gear = {
@@ -64,15 +69,15 @@ export default function GearEdit() {
       update(a.id, { gearIds: [...(a.gearIds ?? []), g.id] });
       tagged++;
     }
-    if (tagged) toast({ icon: 'checkCircle', title: `${g.name} marcado em ${tagged} ${tagged === 1 ? 'atividade' : 'atividades'}` });
+    if (tagged) toast({ icon: 'checkCircle', title: t('gear.tagged', { name: g.name, count: tagged }) });
     router.back();
   };
 
   const remove = () =>
-    Alert.alert('Excluir equipamento?', 'Ele sai de todas as atividades. Para manter o histórico, aposente em vez de excluir.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('gear.deleteQ'), t('gear.deleteMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Excluir',
+        text: t('gear.delete'),
         style: 'destructive',
         onPress: () => {
           const { items, update } = useActivities.getState();
@@ -87,9 +92,9 @@ export default function GearEdit() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" alwaysBounceVertical keyboardDismissMode="on-drag" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 60 }}>
-      <Stack.Screen options={{ title: existing ? 'Editar equipamento' : 'Novo equipamento' }} />
+      <Stack.Screen options={{ title: existing ? t('gear.edit') : t('gear.new') }} />
       <SegmentedControl
-        values={['Tênis', 'Relógio', 'Outro']}
+        values={KINDS.map(gearKindLabel)}
         selectedIndex={KINDS.indexOf(kind)}
         onChange={(e) => {
           const k = KINDS[e.nativeEvent.selectedSegmentIndex];
@@ -101,25 +106,25 @@ export default function GearEdit() {
 
       <Group>
         <ListRow
-          title="Nome"
-          right={<TextInput value={name} onChangeText={setName} placeholder={kind === 'watch' ? 'Apple Watch' : kind === 'shoes' ? 'Nike Pegasus 41' : 'Mochila de hidratação'} placeholderTextColor={c.tertiaryLabel} style={input} maxLength={40} returnKeyType="done" autoFocus={!existing} />}
+          title={t('gear.name')}
+          right={<TextInput value={name} onChangeText={setName} placeholder={kind === 'watch' ? 'Apple Watch' : kind === 'shoes' ? 'Nike Pegasus 41' : t('gear.otherPh')} placeholderTextColor={c.tertiaryLabel} style={input} maxLength={40} returnKeyType="done" autoFocus={!existing} />}
         />
         <Divider inset={space.l} />
-        <ListRow title="Em uso desde" right={<DateTimePicker value={since} mode="date" display="compact" locale="pt-BR" maximumDate={new Date()} onChange={(_, d) => d && setSince(d)} themeVariant="dark" accentColor={c.accent} />} />
+        <ListRow title={t('gear.since')} right={<DateTimePicker value={since} mode="date" display="compact" locale={localeTag()} maximumDate={new Date()} onChange={(_, d) => d && setSince(d)} themeVariant="dark" accentColor={c.accent} />} />
       </Group>
 
       <View style={{ gap: space.s }}>
         <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
-          PADRÃO PARA
+          {t('gear.defaultFor')}
         </Txt>
         <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, gap: space.m }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
-            {TYPES.map((t) => (
-              <Chip key={t} label={TYPE_LABEL[t]} icon={TYPE_ICON[t]} selected={defaultFor.includes(t)} onPress={() => toggleType(t)} />
+            {TYPES.map((k) => (
+              <Chip key={k} label={TYPE_LABEL[k]} icon={TYPE_ICON[k]} selected={defaultFor.includes(k)} onPress={() => toggleType(k)} />
             ))}
           </View>
           <Txt variant="footnote" tone="secondary">
-            Entra sozinho nas novas atividades desses tipos. Só um {kind === 'shoes' ? 'tênis' : kind === 'watch' ? 'relógio' : 'item'} pode ser o padrão de cada tipo{kind === 'other' ? ' (itens "outro" podem se somar)' : ''}.
+            {kind === 'shoes' ? t('gear.defaultHintShoes') : kind === 'watch' ? t('gear.defaultHintWatch') : t('gear.defaultHintOther')}
           </Txt>
         </View>
       </View>
@@ -127,7 +132,7 @@ export default function GearEdit() {
       {kind === 'watch' ? (
         <View style={{ gap: space.s }}>
           <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
-            RECONHECER PELO APPLE SAÚDE
+            {t('gear.recognize', { app: healthName().toUpperCase() })}
           </Txt>
           <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, gap: space.m }}>
             {devices.length ? (
@@ -139,8 +144,8 @@ export default function GearEdit() {
             ) : null}
             <Txt variant="footnote" tone="secondary">
               {devices.length
-                ? 'Treinos importados do Apple Saúde gravados por esse aparelho recebem este relógio automaticamente, de qualquer tipo.'
-                : 'Ative o Apple Saúde em Ajustes: o Cume lê qual aparelho gravou cada treino e marca o relógio sozinho.'}
+                ? t('gear.recognizeOn', { app: healthName() })
+                : t('gear.recognizeOff', { app: healthName() })}
             </Txt>
           </View>
         </View>
@@ -149,11 +154,11 @@ export default function GearEdit() {
       {kind === 'shoes' ? (
         <View style={{ gap: space.s }}>
           <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.l }}>
-            AVISAR AO CHEGAR EM
+            {t('gear.warnAt')}
           </Txt>
           <View style={{ backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
             {LIMITS_KM.map((km) => (
-              <Chip key={km} label={km ? `${km} km` : 'Sem limite'} selected={limitKm === km} onPress={() => setLimitKm(km)} />
+              <Chip key={km} label={km ? distLabel(km * 1000, units, 0) : t('gear.noLimit')} selected={limitKm === km} onPress={() => setLimitKm(km)} />
             ))}
           </View>
         </View>
@@ -161,12 +166,12 @@ export default function GearEdit() {
 
       {existing ? (
         <Group>
-          <ListRow title="Aposentado" subtitle="Mantém o histórico, sai das marcações automáticas" right={<Toggle value={retired} onValueChange={setRetired} />} />
+          <ListRow title={t('gear.retired')} subtitle={t('gear.retiredSub')} right={<Toggle value={retired} onValueChange={setRetired} />} />
         </Group>
       ) : null}
 
-      <Button label="Salvar" onPress={save} />
-      {existing ? <Button label="Excluir equipamento" variant="secondary" onPress={remove} /> : null}
+      <Button label={t('common.save')} onPress={save} />
+      {existing ? <Button label={t('gear.deleteGear')} variant="secondary" onPress={remove} /> : null}
     </ScrollView>
   );
 }

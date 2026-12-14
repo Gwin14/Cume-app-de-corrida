@@ -5,6 +5,7 @@ import { Button, Divider, Group, Icon, ListRow, Txt } from '@/components/ui';
 import { useActivities } from '@/store/activities';
 import { GEAR_KIND_ICON, useGear } from '@/store/gear';
 import { space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** Choose the gear used in one activity. */
 export default function GearPick() {
@@ -27,7 +28,7 @@ export default function GearPick() {
 
   return (
     <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.l, paddingBottom: 40 }}>
-      <Txt variant="title2">Equipamentos</Txt>
+      <Txt variant="title2">{t('gearPick.title')}</Txt>
       {list.length ? (
         <Group>
           {list.map((g, i) => (
@@ -43,10 +44,10 @@ export default function GearPick() {
           ))}
         </Group>
       ) : (
-        <Txt tone="secondary">Nenhum equipamento cadastrado ainda.</Txt>
+        <Txt tone="secondary">{t('gearPick.empty')}</Txt>
       )}
       <Button
-        label="Gerenciar equipamentos"
+        label={t('gearPick.manage')}
         variant="secondary"
         onPress={() => {
           router.back();

@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "Cume utilise votre position pour enregistrer le parcours, la distance et l’allure de vos courses et marches.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Autorisez la localisation en arrière-plan pour continuer à enregistrer votre activité écran verrouillé.",
+    "NSLocationAlwaysUsageDescription": "Autorisez la localisation en arrière-plan pour continuer à enregistrer votre activité écran verrouillé.",
+    "NSMotionUsageDescription": "Cume utilise le podomètre et le baromètre pour mesurer le tapis de course et les escaliers.",
+    "NSPhotoLibraryUsageDescription": "Cume retrouve les photos prises pendant l’activité pour les placer dans le replay, et enregistre vos cartes de réussite dans la photothèque.",
+    "NSPhotoLibraryAddUsageDescription": "Cume enregistre vos cartes de réussite dans la photothèque.",
+    "NSCameraUsageDescription": "Prenez des photos pendant l’activité pour qu’elles apparaissent dans le replay, à l’endroit exact du parcours.",
+    "NSHealthShareUsageDescription": "Cume lit vos courses, marches et randonnées pour transformer chaque pas en altitude sur votre parcours, ainsi que la fréquence cardiaque et les données de votre montre pour afficher zones et performances.",
+    "NSHealthUpdateUsageDescription": "Cume enregistre dans Santé les activités que vous enregistrez dans l’app, avec distance, pas, pauses, temps intermédiaires et parcours."
+  }
+}

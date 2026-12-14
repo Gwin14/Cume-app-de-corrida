@@ -8,6 +8,7 @@ import { useGame } from '@/store/game';
 import { useProfile } from '@/store/profile';
 
 import { dedupe, demoProvider, healthProvider, nativeHealthProvider } from './health';
+import { t } from '@/i18n';
 
 export type SyncResult = { imported: number; rewards: Reward[]; ids: string[]; error?: string };
 
@@ -19,11 +20,11 @@ export async function syncHealth(opts: { interactive?: boolean; demo?: boolean }
   try {
     const p = useProfile.getState();
     const prov = opts.demo ? demoProvider : nativeHealthProvider() ?? (opts.interactive ? healthProvider() : null);
-    if (!prov) return { imported: 0, rewards: [], ids: [], error: 'Indisponível neste ambiente' };
-    if (!(await prov.available())) return { imported: 0, rewards: [], ids: [], error: `${prov.name} não está disponível neste aparelho` };
+    if (!prov) return { imported: 0, rewards: [], ids: [], error: t('services.unavailableEnv') };
+    if (!(await prov.available())) return { imported: 0, rewards: [], ids: [], error: t('services.unavailableDevice', { name: prov.name }) };
     if (opts.interactive) {
       const ok = await prov.requestAccess();
-      if (!ok) return { imported: 0, rewards: [], ids: [], error: 'Permissão não concedida' };
+      if (!ok) return { imported: 0, rewards: [], ids: [], error: t('services.denied') };
     }
     const since = p.health.lastSync && !opts.demo ? new Date(p.health.lastSync - 2 * 86400000) : new Date(Date.now() - 21 * 86400000);
     const list = await prov.fetchWorkouts(since);
@@ -38,7 +39,7 @@ export async function syncHealth(opts: { interactive?: boolean; demo?: boolean }
     return { imported: fresh.length, ...res };
   } catch (e) {
     if (__DEV__) console.warn('[cume] health sync failed', e);
-    return { imported: 0, rewards: [], ids: [], error: 'Não foi possível sincronizar agora' };
+    return { imported: 0, rewards: [], ids: [], error: t('services.syncFailed') };
   } finally {
     running = false;
   }

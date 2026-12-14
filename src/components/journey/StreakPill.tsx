@@ -7,6 +7,7 @@ import { todayActivities } from '@/domain/gamification';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** Flame + streak count + oxygen cylinders. Grey flame = today still open. */
 export function StreakPill({ onDark }: { onDark?: boolean }) {
@@ -20,7 +21,7 @@ export function StreakPill({ onDark }: { onDark?: boolean }) {
     <PressableScale
       onPress={() => router.push('/streak')}
       haptic="light"
-      accessibilityLabel={`Sequência de ${streak} dias, ${oxygen} cilindros de oxigênio`}
+      accessibilityLabel={t('misc.streakA11y', { days: t('common.days', { count: streak }), n: oxygen })}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

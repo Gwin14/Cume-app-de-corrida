@@ -12,13 +12,17 @@ import { Annotation, Button, CountUp, DotGrid, Icon, Kicker, ProgressBar, Ring, 
 import type { IconName } from '@/components/ui/Icon';
 import { getLandmark } from '@/data/landmarks';
 import { useRewards, type Reward } from '@/domain/engine';
-import { distLabel, duration, durationWords, meters, num, pace, paceUnit, plural, shortDate, time } from '@/domain/format';
-import { ACHIEVEMENT_BY_ID } from '@/domain/gamification';
+import { altitude, distLabel, duration, durationWords, meters, pace, paceUnit, shortDate, time } from '@/domain/format';
+import { ACHIEVEMENT_BY_ID, questTitle } from '@/domain/gamification';
+import { seasonBadge, seasonInstanceById, seasonProgress, seasonTitle } from '@/domain/seasons';
+import { t } from '@/i18n';
+import type { QuestItem } from '@/store/game';
 import { isVertical, kmForUnits } from '@/domain/journey';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { easeOut, easePop, radius, space, useColors } from '@/theme';
+import { displayTitle } from '@/services/health';
 
 const W60 = 'rgba(255,255,255,0.62)';
 const SKY_TOP = '#000000';
@@ -27,7 +31,8 @@ type Step =
   | { kind: 'progress'; r: Extract<Reward, { kind: 'progress' }>; checkpoints: number[] }
   | { kind: 'summit'; landmarkId: string }
   | { kind: 'streak'; from: number; to: number }
-  | { kind: 'goals'; daily: boolean; quests: string[]; all?: { oxygenEarned: boolean } }
+  | { kind: 'goals'; daily: boolean; quests: Pick<QuestItem, 'kind' | 'target'>[]; all?: { oxygenEarned: boolean } }
+  | { kind: 'season'; seasonId: string; done: boolean; checkpoints: number[] }
   | { kind: 'awards'; achievements: string[]; rank?: { level: number; title: string }; prs: { label: string; timeSec: number }[] }
   | { kind: 'stats' };
 
@@ -38,10 +43,19 @@ function buildSteps(rewards: Reward[]): Step[] {
       steps.push({ kind: 'progress', r, checkpoints: rewards.filter((x): x is Extract<Reward, { kind: 'checkpoint' }> => x.kind === 'checkpoint' && x.landmarkId === r.landmarkId).map((x) => x.index) });
   }
   for (const r of rewards) if (r.kind === 'summit') steps.push({ kind: 'summit', landmarkId: r.landmarkId });
+  const seasonIds = [...new Set(rewards.flatMap((r) => (r.kind === 'season' || r.kind === 'seasonCheckpoint' ? [r.seasonId] : [])))];
+  for (const sid of seasonIds) {
+    steps.push({
+      kind: 'season',
+      seasonId: sid,
+      done: rewards.some((r) => r.kind === 'season' && r.seasonId === sid),
+      checkpoints: rewards.flatMap((r) => (r.kind === 'seasonCheckpoint' && r.seasonId === sid ? [r.index] : [])),
+    });
+  }
   const streak = rewards.find((r) => r.kind === 'streak');
   if (streak && streak.kind === 'streak') steps.push({ kind: 'streak', from: streak.from, to: streak.to });
   const daily = rewards.some((r) => r.kind === 'dailyGoal');
-  const quests = rewards.flatMap((r) => (r.kind === 'quest' ? [r.title] : []));
+  const quests = rewards.flatMap((r) => (r.kind === 'quest' ? [r.quest] : []));
   const all = rewards.find((r) => r.kind === 'questsAll');
   if (daily || quests.length) steps.push({ kind: 'goals', daily, quests, all: all && all.kind === 'questsAll' ? { oxygenEarned: all.oxygenEarned } : undefined });
   const achievements = rewards.flatMap((r) => (r.kind === 'achievement' ? [r.id] : []));
@@ -75,7 +89,7 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
       />
       <View style={{ paddingHorizontal: space.xl, gap: space.l, marginTop: -space.xxl }}>
         <Animated.View entering={FadeInDown.duration(500).delay(300)} style={{ gap: space.xs }}>
-          <Kicker>{vertical ? 'Você subiu' : 'Você avançou'}</Kicker>
+          <Kicker>{vertical ? t('summary.climbed') : t('summary.advanced')}</Kicker>
           <CountUp
             to={Math.max(0, step.r.to - step.r.from)}
             delay={550}
@@ -89,8 +103,8 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
           />
           <Txt variant="body" style={{ color: W60 }}>
             {step.r.to >= l.total
-              ? `Você chegou ao topo do ${l.name}!`
-              : `no ${l.name}. Faltam ${meters(remaining, units)} (≈ ${num(kmForUnits(remaining, l, scale), 1)} km).`}
+              ? t('summary.reachedTop', { name: l.name })
+              : t('summary.leftOn', { name: l.name, left: meters(remaining, units), dist: distLabel(kmForUnits(remaining, l, scale) * 1000, units, 1) })}
           </Txt>
         </Animated.View>
         <ProgressBar value={to} from={from} delay={550} duration={1600} track="rgba(255,255,255,0.12)" height={6} />
@@ -107,7 +121,7 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="label" style={{ color: W60 }} numberOfLines={1}>
-                    Novo marco · cartão-postal
+                    {t('summary.newCheckpoint')}
                   </Txt>
                   <Txt variant="headline" tone="white" numberOfLines={1}>
                     {l.checkpoints[i].name}
@@ -118,7 +132,7 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
             {step.checkpoints.length > 2 ? (
               <Animated.View entering={FadeInDown.duration(380).easing(easeOut).delay(1700 + 2 * 220)}>
                 <Txt variant="footnote" style={{ color: W60, paddingHorizontal: space.xs }}>
-                  {`+ ${step.checkpoints.length - 2} ${plural(step.checkpoints.length - 2, 'outro marco', 'outros marcos')} nesta subida`}
+                  {t('summary.moreCheckpoints', { count: step.checkpoints.length - 2 })}
                 </Txt>
               </Animated.View>
             ) : null}
@@ -151,16 +165,63 @@ function SummitStep({ id, height }: { id: string; height: number }) {
           </View>
         </Animated.View>
         <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ alignItems: 'center', gap: space.s }}>
-          <Kicker>Cume conquistado</Kicker>
+          <Kicker>{t('summary.summit')}</Kicker>
           <Txt variant="hero" tone="white" align="center">
             {l.name}
           </Txt>
-          <Annotation rotate={-4}>você chegou lá!</Annotation>
+          <Annotation rotate={-4}>{t('summary.youMadeIt')}</Annotation>
           <Txt variant="body" style={{ color: W60 }} align="center">
-            {meters(l.total, units)} conquistados passo a passo.
-            {carryKm > 0 ? ` Os ${num(carryKm, 1)} km de sobra vão direto para a próxima jornada.` : ''}
+            {t('summary.summitBody', { h: meters(l.total, units) })}
+            {carryKm > 0 ? t('summary.summitCarry', { dist: distLabel(carryKm * 1000, units, 1) }) : ''}
           </Txt>
         </Animated.View>
+      </View>
+    </View>
+  );
+}
+
+function SeasonStep({ step, height }: { step: Extract<Step, { kind: 'season' }>; height: number }) {
+  const c = useColors();
+  const units = useProfile((s) => s.units);
+  const all = useActivities((s) => s.items);
+  const inst = seasonInstanceById(step.seasonId);
+  useEffect(() => {
+    if (!step.done) return;
+    const tm = setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), 700);
+    return () => clearTimeout(tm);
+  }, [step.done]);
+  if (!inst) return null;
+  const p = seasonProgress(inst, all);
+  return (
+    <View style={{ flex: 1 }}>
+      <LandmarkScene landmark={inst.landmark} progress={step.done ? 1 : p.frac} height={height} sky={[SKY_TOP, c.night]} autoRotate={step.done} />
+      <View style={{ paddingHorizontal: space.xl, gap: space.m, marginTop: -space.xxl }}>
+        <Animated.View entering={FadeInDown.duration(500).delay(400)} style={{ gap: space.s }}>
+          <Kicker>{step.done ? t('summary.seasonDone') : t('summary.seasonProgress', { title: seasonTitle(inst.season.id) })}</Kicker>
+          <Txt variant="title1" tone="white">
+            {inst.landmark.name}
+          </Txt>
+          {step.done ? (
+            <Annotation rotate={-4}>{t('summary.seasonDoneSub')}</Annotation>
+          ) : (
+            <Txt variant="body" style={{ color: W60 }}>
+              {t('summary.seasonLeft', { dist: distLabel(p.remainingKm * 1000, units, 1), date: shortDate(inst.end) })}
+            </Txt>
+          )}
+        </Animated.View>
+        <ProgressBar value={step.done ? 1 : p.frac} delay={500} duration={1200} track="rgba(255,255,255,0.12)" height={6} />
+        {step.done ? (
+          <Line
+            icon={inst.season.icon}
+            title={t('summary.seasonBadge', { badge: seasonBadge(inst.season.id) })}
+            sub={`${seasonTitle(inst.season.id)} ${new Date(inst.start).getFullYear()}`}
+            delay={900}
+          />
+        ) : (
+          step.checkpoints.slice(0, 2).map((i, k) => (
+            <Line key={i} icon="flag" title={inst.landmark.checkpoints[i].name} sub={t('summary.seasonCheckpoint')} delay={900 + k * 200} />
+          ))
+        )}
       </View>
     </View>
   );
@@ -186,14 +247,14 @@ function StreakStep({ from, to }: { from: number; to: number }) {
       />
       <Animated.View entering={FadeInDown.duration(500).delay(700)} style={{ alignItems: 'center', gap: space.s }}>
         <Txt variant="title2" tone="white" align="center">
-          {to === 1 ? 'Sua sequência começou!' : `${to} dias seguidos`}
+          {to === 1 ? t('summary.streakStarted') : t('summary.streakDays', { count: to })}
         </Txt>
         <Txt variant="body" style={{ color: W60 }} align="center">
           {to === 1
-            ? 'Volte amanhã para acender a chama de novo.'
+            ? t('summary.streakTomorrow')
             : nextOxy === 7
-              ? 'Semana completa! Você ganhou um cilindro de oxigênio para proteger a sequência.'
-              : `Mais ${nextOxy} ${plural(nextOxy, 'dia', 'dias')} e você ganha um cilindro de oxigênio.`}
+              ? t('summary.streakWeek')
+              : t('summary.streakMore', { count: nextOxy })}
         </Txt>
       </Animated.View>
       <Animated.View entering={FadeIn.duration(400).delay(900)} style={{ flexDirection: 'row', gap: space.s }}>
@@ -232,6 +293,7 @@ function Line({ icon, title, sub, delay, color }: { icon: IconName; title: strin
 
 function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
   const c = useColors();
+  const units = useProfile((s) => s.units);
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.m }}>
       <Animated.View entering={ZoomIn.duration(420).easing(easePop)} style={{ alignSelf: 'center', marginBottom: space.l }}>
@@ -240,18 +302,18 @@ function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
         </Ring>
       </Animated.View>
       <Txt variant="hero" tone="white" align="center" style={{ marginBottom: space.l }}>
-        {step.daily ? 'Meta do dia\nbatida!' : 'Missão\ncumprida!'}
+        {step.daily ? t('summary.goalDone') : t('summary.questDone')}
       </Txt>
-      {step.daily ? <Line icon="target" title="Meta diária" sub="Sua chama está protegida hoje." delay={500} /> : null}
+      {step.daily ? <Line icon="target" title={t('summary.dailyGoal')} sub={t('summary.dailyGoalSub')} delay={500} /> : null}
       {step.quests.map((q, i) => (
-        <Line key={q} icon="checkCircle" title={q} sub="Missão do dia" delay={650 + i * 180} />
+        <Line key={q.kind} icon="checkCircle" title={questTitle(q, units)} sub={t('summary.questSub')} delay={650 + i * 180} />
       ))}
       {step.all ? (
         <Line
           icon="oxygen"
           color={c.oxygen}
-          title={step.all.oxygenEarned ? '+1 cilindro de oxigênio' : 'Todas as missões!'}
-          sub={step.all.oxygenEarned ? 'Ele salva sua sequência num dia sem atividade.' : 'Seu estoque de oxigênio já está cheio.'}
+          title={step.all.oxygenEarned ? t('summary.oxygenPlus') : t('summary.allQuests')}
+          sub={step.all.oxygenEarned ? t('summary.oxygenPlusSub') : t('summary.oxygenFull')}
           delay={1200}
         />
       ) : null}
@@ -262,8 +324,8 @@ function GoalsStep({ step }: { step: Extract<Step, { kind: 'goals' }> }) {
 function AwardsStep({ step }: { step: Extract<Step, { kind: 'awards' }> }) {
   const c = useColors();
   const lines: { key: string; icon: IconName; title: string; sub: string; color?: string }[] = [
-    ...(step.rank ? [{ key: 'rank', icon: 'mountain' as IconName, title: `Nível ${step.rank.level}: ${step.rank.title}`, sub: 'Você subiu de nível' }] : []),
-    ...step.prs.map((p) => ({ key: p.label, icon: 'bolt' as IconName, title: `Recorde: ${p.label}`, sub: `Seu melhor tempo agora é ${duration(p.timeSec)}` })),
+    ...(step.rank ? [{ key: 'rank', icon: 'mountain' as IconName, title: t('summary.level', { level: step.rank.level, title: step.rank.title }), sub: t('summary.levelUp') }] : []),
+    ...step.prs.map((p) => ({ key: p.label, icon: 'bolt' as IconName, title: t('summary.record', { label: p.label }), sub: t('summary.recordSub', { time: duration(p.timeSec) }) })),
     ...step.achievements.flatMap((id) => {
       const a = ACHIEVEMENT_BY_ID[id];
       return a ? [{ key: id, icon: a.icon, title: a.title, sub: a.desc }] : [];
@@ -277,7 +339,7 @@ function AwardsStep({ step }: { step: Extract<Step, { kind: 'awards' }> }) {
         </View>
       </Animated.View>
       <Txt variant="hero" tone="white" align="center" style={{ marginBottom: space.l }}>
-        {lines.length > 1 ? 'Novas\nmedalhas' : 'Nova\nmedalha'}
+        {lines.length > 1 ? t('summary.medals') : t('summary.medal')}
       </Txt>
       {lines.map((x, i) => (
         <Line key={x.key} icon={x.icon} color={x.color} title={x.title} sub={x.sub} delay={480 + i * 180} />
@@ -296,23 +358,24 @@ function StatsStep({ ids }: { ids: string[] }) {
   const a = acts[0];
   const batch = acts.length > 1;
   const sum = acts.reduce((s, x) => ({ m: s.m + x.distanceM, sec: s.sec + x.durationSec, elev: s.elev + x.elevationGainM, credit: s.credit + x.credit, cal: s.cal + (x.calories ?? 0) }), { m: 0, sec: 0, elev: 0, credit: 0, cal: 0 });
+  const onJourney = t('summary.onJourney');
   const cells: [string, string][] = [
-    ['Tempo', batch ? durationWords(sum.sec) : duration(sum.sec)],
-    [`Ritmo ${paceUnit(units)}`, pace(sum.sec, sum.m, units)],
-    ['Elevação', `${Math.round(sum.elev)} m`],
-    ['Na jornada', sum.credit > 0 ? `+${meters(sum.credit, units)}` : '—'],
-    ['Calorias', sum.cal ? `${Math.round(sum.cal)} kcal` : '—'],
+    [t('summary.time'), batch ? durationWords(sum.sec) : duration(sum.sec)],
+    [t('summary.pace', { unit: paceUnit(units) }), pace(sum.sec, sum.m, units)],
+    [t('summary.elevation'), altitude(Math.round(sum.elev), units)],
+    [onJourney, sum.credit > 0 ? `+${meters(sum.credit, units)}` : '—'],
+    [t('summary.calories'), sum.cal ? `${Math.round(sum.cal)} kcal` : '—'],
   ];
   const cellW = (width - space.xl * 2 - space.m) / 2;
   return (
     <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: space.xl, gap: space.xl }}>
       <Animated.View entering={FadeInDown.duration(400)} style={{ gap: space.s }}>
-        <Kicker>{batch ? 'Importação concluída' : 'Atividade salva'}</Kicker>
+        <Kicker>{batch ? t('summary.imported') : t('summary.saved')}</Kicker>
         <Txt variant="largeTitle" tone="white">
-          {batch ? `${acts.length} atividades` : a.title}
+          {batch ? t('summary.nActivities', { count: acts.length }) : displayTitle(a)}
         </Txt>
         <Txt variant="label" style={{ color: W60 }}>
-          {batch ? `De ${shortDate(acts[acts.length - 1].startedAt)} a ${shortDate(acts[0].startedAt)}` : `${shortDate(a.startedAt)}, ${time(a.startedAt)}`}
+          {batch ? t('summary.range', { from: shortDate(acts[acts.length - 1].startedAt), to: shortDate(acts[0].startedAt) }) : `${shortDate(a.startedAt)}, ${time(a.startedAt)}`}
         </Txt>
       </Animated.View>
       <Animated.View entering={FadeInDown.duration(450).delay(120)}>
@@ -333,7 +396,7 @@ function StatsStep({ ids }: { ids: string[] }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.m }}>
         {cells.filter(([, v]) => v !== '—').map(([k, v], i, arr) => (
           <Animated.View key={k} entering={FadeInDown.duration(400).delay(200 + i * 60)} style={{ width: arr.length % 2 && i === arr.length - 1 ? '100%' : cellW, padding: space.m, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.nightSoft, borderWidth: StyleSheet.hairlineWidth, borderColor: c.hairline }}>
-            <Stat label={k} value={v} size="S" tone={k === 'Na jornada' && v !== '—' ? 'accent' : undefined} />
+            <Stat label={k} value={v} size="S" tone={k === onJourney && v !== '—' ? 'accent' : undefined} />
           </Animated.View>
         ))}
       </View>
@@ -376,9 +439,10 @@ export default function Summary() {
           ))}
         </View>
       ) : null}
-      <Animated.View key={i} entering={FadeIn.duration(260)} style={{ flex: 1, overflow: 'hidden', paddingTop: step.kind === 'progress' || step.kind === 'summit' ? insets.top + space.l : insets.top + space.xl }}>
+      <Animated.View key={i} entering={FadeIn.duration(260)} style={{ flex: 1, overflow: 'hidden', paddingTop: step.kind === 'progress' || step.kind === 'summit' || step.kind === 'season' ? insets.top + space.l : insets.top + space.xl }}>
         {step.kind === 'progress' ? <ProgressStep step={step} height={sceneH} /> : null}
         {step.kind === 'summit' ? <SummitStep id={step.landmarkId} height={sceneH} /> : null}
+        {step.kind === 'season' ? <SeasonStep step={step} height={sceneH} /> : null}
         {step.kind === 'streak' ? <StreakStep from={step.from} to={step.to} /> : null}
         {step.kind === 'goals' ? <GoalsStep step={step} /> : null}
         {step.kind === 'awards' ? <AwardsStep step={step} /> : null}
@@ -388,15 +452,15 @@ export default function Summary() {
         {last ? (
           <>
             <Button
-              label="Compartilhar"
+              label={t('common.share')}
               icon="share"
               variant="onDark"
               onPress={() => router.push({ pathname: '/share', params: { activity: ids[0] } })}
             />
-            <Button label="Concluir" arrow onPress={done} />
+            <Button label={t('common.done')} arrow onPress={done} />
           </>
         ) : (
-          <Button label="Continuar" arrow haptic="light" onPress={() => setI(i + 1)} />
+          <Button label={t('common.continue')} arrow haptic="light" onPress={() => setI(i + 1)} />
         )}
       </View>
     </View>

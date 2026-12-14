@@ -6,10 +6,11 @@ import { TYPE_ICON, TYPE_LABEL } from '@/components/activity/meta';
 import { Bars } from '@/components/charts/Bars';
 import { Card, Divider, Icon, ProgressBar, SectionHeader, SegmentedControl, Txt } from '@/components/ui';
 import { heightEquivalent } from '@/domain/compare';
-import { addDays, dayKey, distLabel, duration, durationWords, fromDayKey, meters, monthName, num, shortDate } from '@/domain/format';
+import { addDays, dayKey, dayMonth, distanceValue, distLabel, duration, durationWords, fromDayKey, meters, monthShort, num, pct, shortDate } from '@/domain/format';
 import { lifetimeAltitude, personalRecords } from '@/domain/gamification';
 import { totals, weeklyTotals } from '@/domain/stats';
 import type { ActivityType } from '@/domain/types';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useProfile } from '@/store/profile';
 import { space, useColors } from '@/theme';
@@ -31,7 +32,7 @@ export default function StatsScreen() {
         const x = new Date(a.startedAt);
         return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth();
       });
-      return { label: monthName(d.getMonth()).slice(0, 3), ...totals(m) };
+      return { label: monthShort(d), ...totals(m) };
     });
   }, [items]);
   const all = useMemo(() => totals(items), [items]);
@@ -66,20 +67,20 @@ export default function StatsScreen() {
   }, [items]);
   const cellSize = Math.floor((width - space.l * 4 - 17 * 4) / 18);
 
-  const series = range === 0 ? weeks.map((w) => w.m / 1000) : months.map((m) => m.m / 1000);
-  const labels = range === 0 ? weeks.map((w, i) => (i % 2 === 1 ? `${w.start.getDate()}/${w.start.getMonth() + 1}` : '')) : months.map((m) => m.label);
+  const series = range === 0 ? weeks.map((w) => distanceValue(w.m, units)) : months.map((m) => distanceValue(m.m, units));
+  const labels = range === 0 ? weeks.map((w, i) => (i % 2 === 1 ? dayMonth(w.start) : '')) : months.map((m) => m.label);
   const cur = range === 0 ? weeks[weeks.length - 1] : months[months.length - 1];
   const prev = range === 0 ? weeks[weeks.length - 2] : months[months.length - 2];
   const delta = prev.m > 0 ? (cur.m - prev.m) / prev.m : 0;
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 60 }}>
-      <SegmentedControl values={['Semanas', 'Meses']} selectedIndex={range} onChange={(e) => setRange(e.nativeEvent.selectedSegmentIndex)} />
+      <SegmentedControl values={[t('stats.weeks'), t('stats.months')]} selectedIndex={range} onChange={(e) => setRange(e.nativeEvent.selectedSegmentIndex)} />
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
           <View>
             <Txt variant="label" tone="tertiary">
-              {range === 0 ? 'ESTA SEMANA' : 'ESTE MÊS'}
+              {range === 0 ? t('stats.thisWeek') : t('stats.thisMonth')}
             </Txt>
             <Txt variant="statL">
               {distLabel(cur.m, units, 1)}
@@ -89,8 +90,7 @@ export default function StatsScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name={delta >= 0 ? 'arrowUp' : 'arrowUpRight'} size={12} color={delta >= 0 ? c.accent : c.secondaryLabel} />
               <Txt variant="statS" tone={delta >= 0 ? 'accent' : 'secondary'} style={{ fontSize: 13 }}>
-                {delta >= 0 ? '+' : ''}
-                {Math.round(delta * 100)}% vs. {range === 0 ? 'semana passada' : 'mês passado'}
+                {t(range === 0 ? 'stats.vsWeek' : 'stats.vsMonth', { pct: `${delta >= 0 ? '+' : '−'}${pct(Math.abs(delta))}` })}
               </Txt>
             </View>
           ) : null}
@@ -99,7 +99,7 @@ export default function StatsScreen() {
       </Card>
 
       <View style={{ gap: space.m }}>
-        <SectionHeader title="Constância" />
+        <SectionHeader title={t('stats.consistency')} />
         <Card style={{ gap: space.m }}>
           <View style={{ flexDirection: 'row', gap: 4 }}>
             {heat.map((w, i) => (
@@ -120,19 +120,19 @@ export default function StatsScreen() {
             ))}
           </View>
           <Txt variant="footnote" tone="secondary">
-            Últimas 18 semanas. Quanto mais forte a cor, mais longe você foi no dia.
+            {t('stats.heatHint')}
           </Txt>
         </Card>
       </View>
 
       <View style={{ gap: space.m }}>
-        <SectionHeader title="Desde o começo" />
+        <SectionHeader title={t('stats.sinceStart')} />
         <Card style={{ gap: space.l }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {[
-              ['Distância', distLabel(all.m, units, 0)],
-              ['Tempo', durationWords(all.sec)],
-              ['Atividades', num(all.n)],
+              [t('stat.distance'), distLabel(all.m, units, 0)],
+              [t('stat.time'), durationWords(all.sec)],
+              [t('stats.activities'), num(all.n)],
             ].map(([k, v]) => (
               <View key={k} style={{ gap: 2 }}>
                 <Txt variant="label" tone="tertiary">
@@ -148,9 +148,9 @@ export default function StatsScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
             <Icon name="mountain" size={22} color={c.accent} />
             <View style={{ flex: 1 }}>
-              <Txt variant="headline">{meters(alt, units)} de altitude acumulada</Txt>
+              <Txt variant="headline">{t('stats.lifetime', { m: meters(alt, units) })}</Txt>
               <Txt variant="footnote" tone="secondary">
-                Equivale a {heightEquivalent(alt)}. Subida real: {meters(all.elev, units)}.
+                {t('stats.equals', { what: heightEquivalent(alt), m: meters(all.elev, units) })}
               </Txt>
             </View>
           </View>
@@ -159,17 +159,17 @@ export default function StatsScreen() {
 
       {byType.length ? (
         <View style={{ gap: space.m }}>
-          <SectionHeader title="Por tipo" />
+          <SectionHeader title={t('stats.byType')} />
           <Card style={{ gap: space.l }}>
-            {byType.map(([t, v]) => (
-              <View key={t} style={{ gap: space.s }}>
+            {byType.map(([k, v]) => (
+              <View key={k} style={{ gap: space.s }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-                  <Icon name={TYPE_ICON[t]} size={16} color={c.accent} />
+                  <Icon name={TYPE_ICON[k]} size={16} color={c.accent} />
                   <Txt variant="subhead" weight="600" style={{ flex: 1 }}>
-                    {TYPE_LABEL[t]}
+                    {TYPE_LABEL[k]}
                   </Txt>
                   <Txt variant="footnote" tone="secondary" tabular>
-                    {v.n} · {distLabel(v.m, units, 0)}
+                    {num(v.n)} · {distLabel(v.m, units, 0)}
                   </Txt>
                 </View>
                 <ProgressBar value={all.m ? v.m / all.m : 0} height={6} />
@@ -182,7 +182,7 @@ export default function StatsScreen() {
       <FitnessCard />
 
       <View style={{ gap: space.m }}>
-        <SectionHeader title="Recordes de corrida" />
+        <SectionHeader title={t('stats.records')} />
         <Card padded={false}>
           {prs.map((r, i) => (
             <View key={r.key}>

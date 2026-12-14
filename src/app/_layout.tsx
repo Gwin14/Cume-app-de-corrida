@@ -19,11 +19,15 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SplashIntro } from '@/components/app/SplashIntro';
 import { ToastHost } from '@/components/app/ToastHost';
 import { ensureQuests, reconcileStreak } from '@/domain/engine';
-import { plural } from '@/domain/format';
+import { applyLanguage } from '@/i18n/content';
+import { resolveLang, t } from '@/i18n';
 import { rescheduleReminders } from '@/services/notifications';
+import { expeditionsSupported } from '@/services/cloudGroups';
+import { syncAllExpeditions } from '@/services/expeditions';
 import { autoSync } from '@/services/sync';
 import { syncWidgets } from '@/services/widgets';
 import { useActivities } from '@/store/activities';
+import { useExpeditions } from '@/store/expeditions';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
@@ -41,28 +45,39 @@ function useHydrated() {
   const b = useActivities((s) => s.hydrated);
   const c = useJourney((s) => s.hydrated);
   const d = useGame((s) => s.hydrated);
-  return a && b && c && d;
+  const e = useExpeditions((s) => s.hydrated);
+  return a && b && c && d && e;
 }
 
 async function onAppOpen() {
   const res = reconcileStreak();
   ensureQuests();
   if (res.saved) {
-    toast({ icon: 'oxygen', title: 'Oxigênio usado', message: `Sua sequência de ${res.saved} ${plural(res.saved, 'dia', 'dias')} foi salva.` });
+    toast({ icon: 'oxygen', title: t('root.oxygenUsed'), message: t('root.oxygenUsedMsg', { count: res.saved }) });
   } else if (res.lost) {
-    toast({ icon: 'flame', tone: 'neutral', title: 'Nova sequência, novo começo', message: 'Toda montanha começa no primeiro passo.' });
+    toast({ icon: 'flame', tone: 'neutral', title: t('root.streakLost'), message: t('root.streakLostMsg') });
   }
   const sync = await autoSync();
   if (sync?.imported) {
     toast({
       icon: 'health',
-      title: `${sync.imported} ${plural(sync.imported, 'atividade importada', 'atividades importadas')}`,
-      message: 'Toque para ver o que você conquistou.',
+      title: t('root.imported', { count: sync.imported }),
+      message: t('root.importedMsg'),
       href: `/run/summary/${sync.ids[sync.ids.length - 1]}?batch=1`,
     });
   }
   syncWidgets();
   rescheduleReminders();
+  // group expeditions: publish my number and pull the others' (iOS + iCloud only; throttled)
+  if (expeditionsSupported()) syncAllExpeditions().catch(() => {});
+}
+
+// After a new activity, push my contribution to open expeditions (debounced: imports land in bursts).
+let expTimer: ReturnType<typeof setTimeout> | null = null;
+function onActivitiesChanged() {
+  if (!expeditionsSupported()) return;
+  if (expTimer) clearTimeout(expTimer);
+  expTimer = setTimeout(() => syncAllExpeditions(true).catch(() => {}), 4000);
 }
 
 const theme = {
@@ -93,6 +108,9 @@ export default function RootLayout() {
   });
   const hydrated = stores && (fontsLoaded || !!fontError);
   const onboarded = useProfile((s) => s.onboarded);
+  // language: set before anything below renders; the tree remounts when it changes
+  const lang = resolveLang(useProfile((s) => s.language));
+  applyLanguage(lang);
   // the animated opening only on the first launch; later launches cut from the
   // native splash straight into the app. Decided once the profile is read.
   const introSeen = useProfile((s) => s.introSeen);
@@ -114,18 +132,30 @@ export default function RootLayout() {
       if (s === 'active') onAppOpen();
     });
     // keep widgets fresh whenever progress changes
-    const unsubs = [useJourney.subscribe(syncWidgets), useActivities.subscribe(syncWidgets), useGame.subscribe(syncWidgets)];
+    const unsubs = [
+      useJourney.subscribe(syncWidgets),
+      useActivities.subscribe(syncWidgets),
+      useGame.subscribe(syncWidgets),
+      useActivities.subscribe((s, prev) => s.items !== prev.items && onActivitiesChanged()),
+    ];
     return () => {
       sub.remove();
       unsubs.forEach((u) => u());
     };
   }, [hydrated, onboarded]);
 
+  // texts outside the React tree follow the language too
+  useEffect(() => {
+    if (!hydrated || !onboarded) return;
+    syncWidgets();
+    rescheduleReminders();
+  }, [hydrated, onboarded, lang]);
+
   if (!hydrated) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={theme}>
+      <ThemeProvider value={theme} key={lang}>
         <Stack
           screenOptions={{
             headerBackButtonDisplayMode: 'minimal',
@@ -153,18 +183,24 @@ export default function RootLayout() {
               name="streak"
               options={{ presentation: 'formSheet', sheetAllowedDetents: [0.62, 1], sheetGrabberVisible: true, headerShown: false }}
             />
-            <Stack.Screen name="achievements" options={{ title: 'Conquistas', headerLargeTitle: true }} />
-            <Stack.Screen name="postcards" options={{ title: 'Cartões-postais', headerLargeTitle: true }} />
-            <Stack.Screen name="stats" options={{ title: 'Estatísticas', headerLargeTitle: true }} />
-            <Stack.Screen name="settings" options={{ title: 'Ajustes', headerLargeTitle: true }} />
+            <Stack.Screen name="achievements" options={{ title: t('titles.achievements'), headerLargeTitle: true }} />
+            <Stack.Screen name="postcards" options={{ title: t('titles.postcards'), headerLargeTitle: true }} />
+            <Stack.Screen name="stats" options={{ title: t('titles.stats'), headerLargeTitle: true }} />
+            <Stack.Screen name="settings" options={{ title: t('titles.settings'), headerLargeTitle: true }} />
             <Stack.Screen name="photos/[id]" options={{ presentation: 'modal', headerShown: false }} />
-            <Stack.Screen name="gear/index" options={{ title: 'Equipamentos', headerLargeTitle: true }} />
-            <Stack.Screen name="gear/edit" options={{ presentation: 'modal', title: 'Equipamento' }} />
+            <Stack.Screen name="gear/index" options={{ title: t('titles.gear'), headerLargeTitle: true }} />
+            <Stack.Screen name="gear/edit" options={{ presentation: 'modal', title: t('titles.gearItem') }} />
             <Stack.Screen
               name="gear/pick"
               options={{ presentation: 'formSheet', sheetAllowedDetents: [0.55, 1], sheetGrabberVisible: true, headerShown: false }}
             />
             <Stack.Screen name="challenge" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="seasons/index" options={{ title: t('titles.seasons'), headerLargeTitle: true }} />
+            <Stack.Screen name="seasons/[id]" options={{ headerTransparent: true, title: '' }} />
+            <Stack.Screen name="expeditions/index" options={{ title: t('titles.expeditions'), headerLargeTitle: true }} />
+            <Stack.Screen name="expeditions/new" options={{ presentation: 'modal', headerShown: false }} />
+            <Stack.Screen name="expeditions/[code]" options={{ title: '' }} />
+            <Stack.Screen name="language" options={{ title: t('titles.language') }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboarded}>
             <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />

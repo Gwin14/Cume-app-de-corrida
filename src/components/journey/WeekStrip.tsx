@@ -5,6 +5,7 @@ import { Txt } from '@/components/ui';
 import { addDays, dayKey, fromDayKey, weekdayShort } from '@/domain/format';
 import type { Activity } from '@/domain/types';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /**
  * Last 7 days as pills: today is solid volt, active days carry a volt dot,
@@ -32,7 +33,7 @@ export function WeekStrip({ items, oxygenDays }: { items: Activity[]; oxygenDays
         return (
           <View
             key={d.k}
-            accessibilityLabel={`${d.label} ${d.date}${d.m > 0 ? ', com atividade' : d.oxy ? ', salvo com oxigênio' : ''}`}
+            accessibilityLabel={`${d.label} ${d.date}${d.m > 0 ? t('misc.dayActive') : d.oxy ? t('misc.daySaved') : ''}`}
             style={{
               flex: 1,
               height: 66,

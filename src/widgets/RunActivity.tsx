@@ -10,14 +10,22 @@ export type RunActivityProps = {
   progress: number;
   next: string;
   status: string;
+  /** the timer freezes while paused (status is free, localized text) */
+  paused: boolean;
   startedAt: number;
+  /** localized captions: widgets run in their own JS context, without the app's i18n */
+  lDistance: string;
+  lTime: string;
+  lPace: string;
+  /** "/km" or "/mi" */
+  paceUnit: string;
 };
 
 /** Lock Screen + Dynamic Island while a run is recording. */
 const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
   'widget';
   const accent = env.isLuminanceReduced ? '#FFFFFF' : '#D4FF3A';
-  const paused = p.status !== 'Em andamento';
+  const paused = p.paused;
   const timer = paused ? (
     <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), monospacedDigit()]}>{p.elapsed}</Text>
   ) : (
@@ -40,15 +48,15 @@ const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
         <HStack spacing={18}>
           <VStack alignment="leading" spacing={0}>
             <Text modifiers={[font({ size: 28, weight: 'heavy', design: 'rounded' }), monospacedDigit()]}>{p.distance}</Text>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>distância</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{p.lDistance}</Text>
           </VStack>
           <VStack alignment="leading" spacing={0}>
             {timer}
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>tempo</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{p.lTime}</Text>
           </VStack>
           <VStack alignment="leading" spacing={0}>
             <Text modifiers={[font({ size: 15, weight: 'bold', design: 'rounded' }), monospacedDigit()]}>{p.pace}</Text>
-            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>ritmo</Text>
+            <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{p.lPace}</Text>
           </VStack>
         </HStack>
         <ProgressView value={p.progress} modifiers={[tint(accent)]} />
@@ -63,13 +71,13 @@ const RunActivityView = (p: RunActivityProps, env: LiveActivityEnvironment) => {
     expandedLeading: (
       <VStack alignment="leading" spacing={2} modifiers={[padding({ leading: 8 })]}>
         <Text modifiers={[font({ size: 24, weight: 'heavy', design: 'rounded' }), monospacedDigit()]}>{p.distance}</Text>
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>distância</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{p.lDistance}</Text>
       </VStack>
     ),
     expandedTrailing: (
       <VStack alignment="trailing" spacing={2} modifiers={[padding({ trailing: 8 })]}>
         {timer}
-        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{`${p.pace} /km`}</Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle('#8E8E8E')]}>{`${p.pace} ${p.paceUnit}`}</Text>
       </VStack>
     ),
     expandedBottom: (

@@ -3,12 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, Txt } from '@/components/ui';
 import type { Achievement } from '@/domain/gamification';
 import { space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** Achievement medal: volt disc + halo when unlocked, an outlined ghost when locked. */
 export function Badge({ a, unlocked, size = 64, showTitle = true }: { a: Achievement; unlocked: boolean; size?: number; showTitle?: boolean }) {
   const c = useColors();
   return (
-    <View style={{ alignItems: 'center', gap: space.s, width: size + 20 }} accessibilityLabel={`${a.title}${unlocked ? ', desbloqueada' : ', bloqueada'}`}>
+    <View style={{ alignItems: 'center', gap: space.s, width: size + 20 }} accessibilityLabel={unlocked ? t('misc.badgeOn', { title: a.title }) : t('misc.badgeOff', { title: a.title })}>
       <View
         style={{
           width: size,

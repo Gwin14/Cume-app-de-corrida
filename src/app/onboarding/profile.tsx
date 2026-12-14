@@ -3,15 +3,16 @@ import { TextInput, View } from 'react-native';
 
 import { Choice, Shell } from '@/components/onboarding/Shell';
 import { Txt } from '@/components/ui';
+import { tDyn, t } from '@/i18n';
 import { useProfile, type Goal } from '@/store/profile';
 import { radius, space, type as typeScale, useColors } from '@/theme';
 
-const GOALS: { id: Goal; icon: 'walk' | 'flame' | 'flag' | 'heart' | 'globe'; title: string; subtitle: string }[] = [
-  { id: 'start', icon: 'walk', title: 'Começar a me mexer', subtitle: 'Passos pequenos, sem pressão' },
-  { id: 'consistency', icon: 'flame', title: 'Criar constância', subtitle: 'Treinar mais dias da semana' },
-  { id: 'race', icon: 'flag', title: 'Treinar para uma prova', subtitle: '5 km, 10 km, meia ou maratona' },
-  { id: 'health', icon: 'heart', title: 'Saúde e bem-estar', subtitle: 'Mais energia no dia a dia' },
-  { id: 'explore', icon: 'globe', title: 'Explorar o mundo', subtitle: 'Conhecer lugares incríveis correndo' },
+const GOALS: { id: Goal; icon: 'walk' | 'flame' | 'flag' | 'heart' | 'globe' }[] = [
+  { id: 'start', icon: 'walk' },
+  { id: 'consistency', icon: 'flame' },
+  { id: 'race', icon: 'flag' },
+  { id: 'health', icon: 'heart' },
+  { id: 'explore', icon: 'globe' },
 ];
 
 export default function ProfileStep() {
@@ -20,15 +21,15 @@ export default function ProfileStep() {
   const goal = useProfile((s) => s.goal);
   const set = useProfile((s) => s.set);
   return (
-    <Shell step={1} title="Vamos montar sua *expedição*" subtitle="Duas perguntas rápidas para personalizar tudo." onNext={() => router.push('/onboarding/rhythm')}>
+    <Shell step={1} title={t('onboarding.profileTitle')} subtitle={t('onboarding.profileSub')} onNext={() => router.push('/onboarding/rhythm')}>
       <View style={{ gap: space.s }}>
         <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs }}>
-          Como podemos te chamar?
+          {t('onboarding.nameQ')}
         </Txt>
         <TextInput
           defaultValue={name}
-          onChangeText={(t) => set({ name: t.trim().slice(0, 24) })}
-          placeholder="Seu nome (opcional)"
+          onChangeText={(v) => set({ name: v.trim().slice(0, 24) })}
+          placeholder={t('onboarding.namePh')}
           placeholderTextColor={c.tertiaryLabel}
           autoCapitalize="words"
           autoCorrect={false}
@@ -48,10 +49,10 @@ export default function ProfileStep() {
         />
       </View>
       <Txt variant="label" tone="tertiary" style={{ paddingHorizontal: space.xs, marginTop: space.s }}>
-        Qual é o seu objetivo?
+        {t('onboarding.goalQ')}
       </Txt>
       {GOALS.map((g) => (
-        <Choice key={g.id} icon={g.icon} title={g.title} subtitle={g.subtitle} selected={goal === g.id} onPress={() => set({ goal: g.id })} />
+        <Choice key={g.id} icon={g.icon} title={tDyn(`onboarding.goal.${g.id}.title`)} subtitle={tDyn(`onboarding.goal.${g.id}.sub`)} selected={goal === g.id} onPress={() => set({ goal: g.id })} />
       ))}
     </Shell>
   );

@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "O Cume usa sua localização para registrar a rota, a distância e o ritmo das suas corridas e caminhadas.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada.",
+    "NSLocationAlwaysUsageDescription": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada.",
+    "NSMotionUsageDescription": "O Cume usa o pedômetro e o barômetro para medir esteira e escadas.",
+    "NSPhotoLibraryUsageDescription": "O Cume encontra as fotos que você tirou durante a atividade para colocá-las no replay, e salva seus cards de conquista na galeria.",
+    "NSPhotoLibraryAddUsageDescription": "O Cume salva seus cards de conquista na galeria.",
+    "NSCameraUsageDescription": "Tire fotos durante a atividade para elas aparecerem no replay, no ponto exato do percurso.",
+    "NSHealthShareUsageDescription": "O Cume lê suas corridas, caminhadas e trilhas para transformar cada passo em altitude na sua jornada, e a frequência cardíaca e as métricas do seu relógio para mostrar zonas e desempenho.",
+    "NSHealthUpdateUsageDescription": "O Cume salva no Apple Saúde as atividades que você grava no app, com distância, passos, pausas, parciais e a rota."
+  }
+}

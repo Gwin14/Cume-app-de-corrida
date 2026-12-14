@@ -15,7 +15,8 @@ import { useSyncExternalStore } from 'react';
 
 import { getLandmark } from '@/data/landmarks';
 import { commitActivities, type NewActivity } from '@/domain/engine';
-import { dist, distUnit, pace as fmtPace } from '@/domain/format';
+import { dist, distUnit, FT, meters, pace as fmtPace, paceUnit } from '@/domain/format';
+import { t } from '@/i18n';
 import { computeSplits, downsample, estimateCalories, haversine } from '@/domain/geo';
 import { creditFor, nextCheckpointIndex } from '@/domain/journey';
 import type { Activity, ActivityPhoto, ActivityType, RoutePoint } from '@/domain/types';
@@ -157,9 +158,12 @@ class Tracker {
     const hap = useProfile.getState().haptics;
     switch (e.kind) {
       case 'split': {
-        const unit = units === 'imperial' ? (e.index === 1 ? 'milha' : 'milhas') : e.index === 1 ? 'quilômetro' : 'quilômetros';
         say(
-          `${e.index} ${unit}. Tempo total, ${spokenDuration(this.elapsedSec())}. Ritmo do último ${units === 'imperial' ? 'trecho' : 'quilômetro'}, ${spokenDuration(e.splitSec)}.`,
+          t('voice.split', {
+            dist: t(units === 'imperial' ? 'voice.miles' : 'voice.kms', { count: e.index }),
+            total: spokenDuration(this.elapsedSec()),
+            split: spokenDuration(e.splitSec),
+          }),
         );
         if (hap) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         break;
@@ -167,21 +171,22 @@ class Tracker {
       case 'checkpoint': {
         const l = getLandmark(e.landmarkId);
         const cp = l?.checkpoints[e.index];
-        if (cp && useProfile.getState().voice.landmarks) say(`Novo marco! Você chegou em ${cp.name}. ${cp.fact}`);
+        if (cp && useProfile.getState().voice.landmarks) say(t('voice.checkpoint', { name: cp.name, fact: cp.fact }));
         if (hap) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         break;
       }
       case 'goal':
-        say('Meta da atividade concluída! Pode continuar ou finalizar quando quiser.');
+        say(t('voice.goal'));
         if (hap) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         break;
       case 'interval':
-        say(e.phase === 'run' ? `Série ${e.rep}. Corra!` : 'Caminhe e recupere o fôlego.', { force: true });
+        say(e.phase === 'run' ? t('voice.repRun', { n: e.rep }) : t('voice.repWalk'), { force: true });
         if (hap) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         break;
       case 'ghost': {
-        const m = Math.round(Math.abs(e.deltaM));
-        say(e.deltaM >= 0 ? `Você está ${m} metros à frente do seu fantasma.` : `Seu fantasma está ${m} metros à frente. Acelera!`);
+        const abs = Math.abs(e.deltaM);
+        const d = units === 'imperial' ? t('voice.feet', { count: Math.round(abs / FT) }) : t('voice.meters', { count: Math.round(abs) });
+        say(e.deltaM >= 0 ? t('voice.ghostAhead', { d }) : t('voice.ghostBehind', { d }));
         break;
       }
     }
@@ -230,7 +235,7 @@ class Tracker {
     else if (source === 'barometer') this.startBarometer();
     if (source !== 'pedometer') this.startStepCounter();
 
-    say(opts.mode.kind === 'intervals' ? 'Treino intervalado iniciado. Série 1. Corra!' : 'Atividade iniciada. Bora!');
+    say(opts.mode.kind === 'intervals' ? t('voice.startIntervals') : t('voice.start'));
     Live.startRun(this.liveProps());
   }
 
@@ -240,7 +245,7 @@ class Tracker {
     this.lastGood = null;
     this.pausedAt = Date.now() - this.state.startedAt;
     this.set({ status: 'paused', elapsedMs: this.accumulatedMs, currentPaceSec: null });
-    say('Atividade pausada.');
+    say(t('voice.paused'));
     Live.updateRun(this.liveProps());
   }
 
@@ -313,7 +318,7 @@ class Tracker {
       stepSeries: s.steps > 0 ? stepSeries : undefined,
     };
     const { ids } = commitActivities([n]);
-    Live.endRun({ ...this.liveProps(), status: 'Concluída' });
+    Live.endRun({ ...this.liveProps(), status: t('liveActivity.done'), paused: true });
     if (p.health.enabled && p.health.writeBack) {
       const saved = getActivity(ids[0]);
       if (saved)
@@ -400,8 +405,8 @@ class Tracker {
             pausesUpdatesAutomatically: false,
             showsBackgroundLocationIndicator: true,
             foregroundService: {
-              notificationTitle: 'Cume · atividade em andamento',
-              notificationBody: 'Registrando sua rota.',
+              notificationTitle: t('liveActivity.bgTitle'),
+              notificationBody: t('liveActivity.bgBody'),
               notificationColor: '#D4FF3A',
             },
           });
@@ -581,9 +586,9 @@ class Tracker {
   private recordSteps(total: number, force = false) {
     if (this.state.status === 'idle') return;
     const now = Date.now();
-    const t = now - this.state.startedAt;
+    const ts = now - this.state.startedAt;
     const last = this.stepSeries[this.stepSeries.length - 1];
-    if (force || !last || t - last[0] >= 10_000) this.stepSeries.push([t, total]);
+    if (force || !last || ts - last[0] >= 10_000) this.stepSeries.push([ts, total]);
     this.stepWindow.push([now, total]);
     while (this.stepWindow.length > 2 && now - this.stepWindow[0][0] > 20_000) this.stepWindow.shift();
     const first = this.stepWindow[0];
@@ -688,13 +693,20 @@ class Tracker {
     const progress = l ? Math.min(1, (this.journeyBase + s.credit) / l.total) : 0;
     const next = l && this.nextCp >= 0 && this.nextCp < l.checkpoints.length ? l.checkpoints[this.nextCp] : undefined;
     return {
-      title: l ? l.name : 'Atividade livre',
+      title: l ? l.name : t('liveActivity.free'),
       distance: `${dist(s.distanceM, p.units)} ${distUnit(p.units)}`,
       elapsed: formatClock(this.elapsedSec()),
-      pace: s.currentPaceSec ? fmtPace(s.currentPaceSec, 1000, 'metric') : fmtPace(this.elapsedSec(), s.distanceM, p.units),
+      pace: s.currentPaceSec ? fmtPace(s.currentPaceSec, 1000, p.units) : fmtPace(this.elapsedSec(), s.distanceM, p.units),
       progress,
-      next: next ? `${next.name} · faltam ${Math.max(0, Math.round(next.at - this.journeyBase - s.credit))} ${l?.kind === 'crossing' ? 'm' : 'm de subida'}` : '',
-      status: s.status === 'paused' ? 'Pausada' : 'Em andamento',
+      next: next
+        ? t(l?.kind === 'crossing' ? 'liveActivity.nextCross' : 'liveActivity.nextClimb', { name: next.name, m: meters(Math.max(0, next.at - this.journeyBase - s.credit), p.units) })
+        : '',
+      status: s.status === 'paused' ? t('liveActivity.paused') : t('liveActivity.running'),
+      paused: s.status === 'paused',
+      lDistance: t('liveActivity.distance'),
+      lTime: t('liveActivity.time'),
+      lPace: t('liveActivity.pace'),
+      paceUnit: paceUnit(p.units),
       // timer anchor that excludes paused time
       startedAt: Date.now() - this.elapsedSec() * 1000,
     };

@@ -10,6 +10,7 @@ import { radius, space, useColors } from '@/theme';
 
 import { TYPE_ICON } from './meta';
 import { RouteThumb } from './RouteThumb';
+import { displayTitle } from '@/services/health';
 
 export function ActivityRow({ activity: a, card }: { activity: Activity; card?: boolean }) {
   const c = useColors();
@@ -34,7 +35,7 @@ export function ActivityRow({ activity: a, card }: { activity: Activity; card?: 
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="headline" numberOfLines={1}>
-          {a.title}
+          {displayTitle(a)}
         </Txt>
         <Txt variant="footnote" tone="secondary" mono numberOfLines={1} style={{ letterSpacing: -0.2 }}>
           {distLabel(a.distanceM, units)} · {duration(a.durationSec)}

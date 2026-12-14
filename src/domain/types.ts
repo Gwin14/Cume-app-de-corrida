@@ -209,4 +209,8 @@ export interface Landmark {
   facts: string[];
   checkpoints: Checkpoint[];
   shape: ShapeSpec;
+  /** ISO 3166 countries it belongs to: drives "near you" ordering by device region */
+  countries: string[];
+  /** only reachable through this season (data/seasons.ts) — hidden from the catalog */
+  season?: string;
 }

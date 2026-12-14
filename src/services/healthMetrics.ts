@@ -141,11 +141,11 @@ export async function fetchFitnessTrends(): Promise<FitnessTrends | null> {
 /* ------------------------------ zones ------------------------------ */
 
 export const ZONES = [
-  { name: 'Z1', label: 'Leve', from: 0.5 },
-  { name: 'Z2', label: 'Aeróbico', from: 0.6 },
-  { name: 'Z3', label: 'Moderado', from: 0.7 },
-  { name: 'Z4', label: 'Limiar', from: 0.8 },
-  { name: 'Z5', label: 'Máximo', from: 0.9 },
+  { name: 'Z1', key: 'z1', from: 0.5 },
+  { name: 'Z2', key: 'z2', from: 0.6 },
+  { name: 'Z3', key: 'z3', from: 0.7 },
+  { name: 'Z4', key: 'z4', from: 0.8 },
+  { name: 'Z5', key: 'z5', from: 0.9 },
 ] as const;
 
 /** Max heart rate: the profile's, else the highest seen in activities, else 190. */

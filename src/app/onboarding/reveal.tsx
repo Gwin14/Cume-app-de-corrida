@@ -10,8 +10,9 @@ import { AccentTitle, Annotation, Button, Icon, Kicker, Photo, PressableScale, S
 import { getLandmark, LANDMARK_BY_ID } from '@/data/landmarks';
 import { landmarkPhoto } from '@/data/photos';
 import { startJourney } from '@/domain/engine';
-import { meters, num, plural } from '@/domain/format';
+import { distLabel, meters } from '@/domain/format';
 import { journeyKm } from '@/domain/journey';
+import { t } from '@/i18n';
 import { syncHealth } from '@/services/sync';
 import { useOnboarding } from '@/store/onboarding';
 import { useProfile } from '@/store/profile';
@@ -29,13 +30,14 @@ export default function Reveal() {
   const { height } = useWindowDimensions();
   const scale = useProfile((s) => s.scale);
   const name = useProfile((s) => s.name);
+  const units = useProfile((s) => s.units);
   const [ready, setReady] = useState(false);
   // Slow push-in on the photo: the climb starts here.
   const zoom = useSharedValue(1.12);
   useEffect(() => {
     zoom.set(withTiming(1, { duration: 2400, easing: Easing.bezier(0.23, 1, 0.32, 1) }));
-    const t = setTimeout(() => setReady(true), 1100);
-    return () => clearTimeout(t);
+    const h = setTimeout(() => setReady(true), 1100);
+    return () => clearTimeout(h);
   }, [zoom]);
   const zoomStyle = useAnimatedStyle(() => ({ transform: [{ scale: zoom.get() }] }));
 
@@ -52,8 +54,8 @@ export default function Reveal() {
           const climbed = r.rewards.find((x) => x.kind === 'progress');
           toast({
             icon: 'mountain',
-            title: `${r.imported} ${plural(r.imported, 'treino importado', 'treinos importados')}`,
-            message: climbed && climbed.kind === 'progress' ? `Você já começou ${meters(climbed.to)} acima do chão. Toque para ver.` : 'Toque para ver suas conquistas.',
+            title: t('onboardingReveal.imported', { count: r.imported }),
+            message: climbed && climbed.kind === 'progress' ? t('onboardingReveal.head', { m: meters(climbed.to, units) }) : t('onboardingReveal.tap'),
             href: `/run/summary/${r.ids[r.ids.length - 1]}?batch=1`,
           });
         }
@@ -69,7 +71,7 @@ export default function Reveal() {
       </Animated.View>
       <PressableScale
         onPress={() => router.back()}
-        accessibilityLabel="Voltar"
+        accessibilityLabel={t('common.back')}
         hitSlop={12}
         scaleTo={0.9}
         style={{
@@ -88,21 +90,21 @@ export default function Reveal() {
         <Icon name="chevronLeft" size={16} color="#FFFFFF" />
       </PressableScale>
       <Animated.View entering={FadeIn.duration(500).delay(1400)} pointerEvents="none" style={{ position: 'absolute', top: insets.top + height * 0.08, right: space.xl }}>
-        <Annotation rotate={-7}>o topo é seu</Annotation>
+        <Annotation rotate={-7}>{t('onboardingReveal.note')}</Annotation>
         <View style={{ alignSelf: 'flex-end', marginTop: 2, marginRight: space.xl }}>
           <Scribble kind="arrow" width={90} height={60} stroke={14} delay={1500} style={{ transform: [{ scaleX: -1 }] }} />
         </View>
       </Animated.View>
       <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l), gap: space.xl }}>
         <Animated.View entering={FadeInDown.duration(600).delay(700)} style={{ gap: space.s }}>
-          <Kicker tone="accent">{(name ? `${name}, s` : 'S') + 'ua expedição começa aqui'}</Kicker>
-          <AccentTitle text={`Rumo ao topo de\n*${l.name}*`} variant="hero" />
+          <Kicker tone="accent">{name ? t('onboardingReveal.kickerName', { name }) : t('onboardingReveal.kicker')}</Kicker>
+          <AccentTitle text={t('onboardingReveal.title', { name: l.name })} variant="hero" />
           <Txt variant="body" style={{ color: 'rgba(255,255,255,0.72)' }}>
-            {meters(l.total)} até o topo · {num(journeyKm(l, scale), 1)} km de movimento. Cada atividade te leva mais alto.
+            {t('onboardingReveal.body', { m: meters(l.total, units), d: distLabel(journeyKm(l, scale) * 1000, units, 1) })}
           </Txt>
         </Animated.View>
         <Animated.View entering={FadeIn.duration(400).delay(ready ? 0 : 1100)}>
-          <Button label="Vamos subir" haptic={false} arrow onPress={go} />
+          <Button label={t('onboardingReveal.go')} haptic={false} arrow onPress={go} />
         </Animated.View>
       </View>
     </View>

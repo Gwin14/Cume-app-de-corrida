@@ -1,0 +1,14 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Cume",
+    "NSLocationWhenInUseUsageDescription": "Cume uses your location to record the route, distance and pace of your runs and walks.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "Allow background location to keep recording your activity while the screen is locked.",
+    "NSLocationAlwaysUsageDescription": "Allow background location to keep recording your activity while the screen is locked.",
+    "NSMotionUsageDescription": "Cume uses the pedometer and barometer to measure treadmill and stair workouts.",
+    "NSPhotoLibraryUsageDescription": "Cume finds the photos you took during an activity to place them in the replay, and saves your achievement cards to your library.",
+    "NSPhotoLibraryAddUsageDescription": "Cume saves your achievement cards to your photo library.",
+    "NSCameraUsageDescription": "Take photos during an activity so they appear in the replay, at the exact point of the route.",
+    "NSHealthShareUsageDescription": "Cume reads your runs, walks and hikes to turn every step into altitude on your journey, plus heart rate and watch metrics to show zones and performance.",
+    "NSHealthUpdateUsageDescription": "Cume saves the activities you record in the app to Apple Health, with distance, steps, pauses, splits and route."
+  }
+}

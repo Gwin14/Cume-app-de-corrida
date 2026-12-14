@@ -6,7 +6,8 @@ import { kvStorage } from './storage';
 export interface QuestItem {
   id: string;
   kind: 'distance' | 'climb' | 'time' | 'early' | 'walk' | 'pace' | 'share';
-  title: string;
+  /** legacy: titles are now built from kind + target in the current language (questTitle) */
+  title?: string;
   target: number;
   progress: number;
   done: boolean;
@@ -23,6 +24,8 @@ export interface GameState {
   counters: { shares: number; imports: number; ghostWins: number; questDays: number };
   /** tips already dismissed */
   seenTips: string[];
+  /** season editions finished in time (`<id>-<year>` → when) */
+  seasons: Record<string, number>;
 }
 
 const defaults: GameState = {
@@ -34,6 +37,7 @@ const defaults: GameState = {
   postcards: {},
   counters: { shares: 0, imports: 0, ghostWins: 0, questDays: 0 },
   seenTips: [],
+  seasons: {},
 };
 
 type GameStore = GameState & {

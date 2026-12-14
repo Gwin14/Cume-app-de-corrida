@@ -16,7 +16,7 @@ export function ArcGauge({ value, size = 220, ticks = 36, label, caption }: { va
   const cy = size / 2;
   const on = Math.round(v * ticks);
   return (
-    <View style={{ width: size, height: size / 2 + 24, alignItems: 'center' }} accessibilityLabel={`${label ?? ''} ${Math.round(v * 100)} de 100`}>
+    <View style={{ width: size, height: size / 2 + 24, alignItems: 'center' }} accessibilityLabel={`${label ?? ''} ${Math.round(v * 100)}/100`}>
       <Svg width={size} height={size / 2 + 8}>
         {Array.from({ length: ticks + 1 }, (_, i) => {
           const a = Math.PI + (i / ticks) * Math.PI;

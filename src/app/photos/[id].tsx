@@ -11,6 +11,7 @@ import { activitySpanMs, deletePhotoFile, suggestedPhotos } from '@/services/pho
 import { useActivities } from '@/store/activities';
 import { uid } from '@/store/storage';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** EXIF "2026:12:10 07:42:13" (local time) → ms */
 function exifTime(exif: Record<string, unknown> | null | undefined): number | null {
@@ -57,8 +58,8 @@ export default function ActivityPhotos() {
     const picked = r.assets.map((x, i): ActivityPhoto => {
       const at = exifTime(x.exif);
       // no date (screenshots, edits): spread them along the route
-      const t = at != null ? Math.max(0, Math.min(span, at - a.startedAt)) : Math.round((span * (i + 1)) / (r.assets.length + 1));
-      return { id: x.assetId ? `ph://${x.assetId}` : uid(), uri: x.assetId ? `ph://${x.assetId}` : x.uri, t, width: x.width, height: x.height, source: 'library' };
+      const ts = at != null ? Math.max(0, Math.min(span, at - a.startedAt)) : Math.round((span * (i + 1)) / (r.assets.length + 1));
+      return { id: x.assetId ? `ph://${x.assetId}` : uid(), uri: x.assetId ? `ph://${x.assetId}` : x.uri, t: ts, width: x.width, height: x.height, source: 'library' };
     });
     setPhotos([...photos, ...picked.filter((p) => !inReplay.has(p.id))]);
   };
@@ -67,7 +68,7 @@ export default function ActivityPhotos() {
     <PressableScale
       key={p.id}
       onPress={() => (action === 'add' ? add(p) : remove(p))}
-      accessibilityLabel={action === 'add' ? 'Adicionar ao replay' : 'Remover do replay'}
+      accessibilityLabel={action === 'add' ? t('photos.add') : t('photos.remove')}
       scaleTo={0.95}
       style={{ width: tile, height: tile, borderRadius: radius.tag, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.tertiaryFill }}
     >
@@ -87,22 +88,22 @@ export default function ActivityPhotos() {
     <ScrollView style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 60 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Txt variant="title2" style={{ flex: 1 }}>
-          Fotos do replay
+          {t('photos.title')}
         </Txt>
-        <PressableScale onPress={() => router.back()} accessibilityLabel="Fechar" scaleTo={0.9} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+        <PressableScale onPress={() => router.back()} accessibilityLabel={t('common.close')} scaleTo={0.9} style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="close" size={12} color={c.label} weight="bold" />
         </PressableScale>
       </View>
 
       <View style={{ gap: space.m }}>
         <Txt variant="label" tone="tertiary">
-          NO REPLAY · {photos.length}
+          {t('photos.inReplay', { n: photos.length })}
         </Txt>
         {photos.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{photos.map((p) => thumb(p, 'remove'))}</View>
         ) : (
           <Txt variant="subhead" tone="secondary">
-            Cada foto aparece no ponto do percurso e no momento em que foi tirada. Use a câmera na tela da atividade ou escolha abaixo.
+            {t('photos.hint')}
           </Txt>
         )}
       </View>
@@ -111,7 +112,7 @@ export default function ActivityPhotos() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
           <Icon name="sparkles" size={14} color={c.accent} />
           <Txt variant="label" tone="tertiary">
-            SUGERIDAS · TIRADAS DURANTE A ATIVIDADE
+            {t('photos.suggested')}
           </Txt>
         </View>
         {suggested === null ? (
@@ -119,20 +120,20 @@ export default function ActivityPhotos() {
         ) : suggested === 'denied' ? (
           <View style={{ gap: space.s }}>
             <Txt variant="subhead" tone="secondary">
-              Permita o acesso às fotos para o Cume encontrar o que você fotografou com a câmera do iPhone durante a atividade.
+              {t('photos.denied')}
             </Txt>
-            <Button label="Abrir Ajustes" variant="secondary" size="md" full={false} onPress={() => Linking.openSettings()} />
+            <Button label={t('photos.openSettings')} variant="secondary" size="md" full={false} onPress={() => Linking.openSettings()} />
           </View>
         ) : fresh.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>{fresh.map((p) => thumb(p, 'add'))}</View>
         ) : (
           <Txt variant="subhead" tone="secondary">
-            Nenhuma outra foto da galeria foi tirada no horário desta atividade.
+            {t('photos.none')}
           </Txt>
         )}
       </View>
 
-      <Button label="Escolher outras da galeria" icon="photo" variant="secondary" onPress={pickOther} />
+      <Button label={t('photos.pickOther')} icon="photo" variant="secondary" onPress={pickOther} />
     </ScrollView>
   );
 }
