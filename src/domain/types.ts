@@ -148,8 +148,12 @@ export interface LoftPart {
 }
 
 export interface Extra {
-  /** 'clock' puts a face on each of the 4 sides: r = face radius, d = distance from the axis */
-  type: 'cyl' | 'cone' | 'box' | 'torus' | 'clock';
+  /**
+   * 'clock' puts a face on each of the 4 sides: r = face radius, d = distance from the axis.
+   * 'roof' is a gable (triangular prism): w = span (x), d = length (z), h = ridge height.
+   * 'ring' repeats `of` n times on a circle of radius r (columns, pinnacles): w = element radius / size.
+   */
+  type: 'cyl' | 'cone' | 'box' | 'torus' | 'clock' | 'roof' | 'ring';
   /** base y (0..1) */
   y: number;
   h?: number;
@@ -162,6 +166,13 @@ export interface Extra {
   seg?: number;
   /** own flat color (detail parts that don't fill with progress) */
   color?: string;
+  /** rotation around the vertical axis, radians */
+  rotY?: number;
+  /** 'ring': element count and shape */
+  n?: number;
+  of?: 'cyl' | 'cone' | 'box';
+  /** twin-tower shapes: place once, not once per tower */
+  shared?: boolean;
 }
 
 export type ShapeSpec =
@@ -209,4 +220,8 @@ export interface Landmark {
   facts: string[];
   checkpoints: Checkpoint[];
   shape: ShapeSpec;
+  /** ISO 3166 countries it belongs to: drives "near you" ordering by device region */
+  countries: string[];
+  /** only reachable through this season (data/seasons.ts) — hidden from the catalog */
+  season?: string;
 }

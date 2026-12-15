@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Activity, ActivityType, Gear } from '@/domain/types';
+import { tDyn } from '@/i18n';
 
 import { kvStorage } from './storage';
 
@@ -29,7 +30,7 @@ export const useGear = create<GearStore>()(
   ),
 );
 
-export const GEAR_KIND_LABEL: Record<Gear['kind'], string> = { shoes: 'Tênis', watch: 'Relógio', other: 'Outro' };
+export const gearKindLabel = (k: Gear['kind']) => tDyn(`gear.kind.${k}`);
 export const GEAR_KIND_ICON = { shoes: 'shoe', watch: 'watch', other: 'bag' } as const;
 
 const startOfDay = (ts: number) => {

@@ -7,13 +7,15 @@ import { View } from 'react-native';
 import { Choice, Shell } from '@/components/onboarding/Shell';
 import { Card, Txt } from '@/components/ui';
 import { PHOTOS } from '@/data/photos';
+import { distanceValue, distUnit, num } from '@/domain/format';
+import { t, tDyn } from '@/i18n';
 import { useProfile, type Level, type PreferredActivity } from '@/store/profile';
 import { space, useColors } from '@/theme';
 
-const ACTS: { id: PreferredActivity; icon: 'run' | 'walk' | 'hike'; photo: number; title: string; subtitle: string }[] = [
-  { id: 'run', icon: 'run', photo: PHOTOS.run, title: 'Correr', subtitle: 'Do trote leve ao tiro' },
-  { id: 'walk', icon: 'walk', photo: PHOTOS.walk, title: 'Caminhar', subtitle: 'Cada passo conta igual' },
-  { id: 'both', icon: 'hike', photo: PHOTOS.hike, title: 'Um pouco de cada', subtitle: 'Corrida, caminhada, trilha, escadas' },
+const ACTS: { id: PreferredActivity; icon: 'run' | 'walk' | 'hike'; photo: number }[] = [
+  { id: 'run', icon: 'run', photo: PHOTOS.run },
+  { id: 'walk', icon: 'walk', photo: PHOTOS.walk },
+  { id: 'both', icon: 'hike', photo: PHOTOS.hike },
 ];
 const LEVELS: Level[] = ['beginner', 'intermediate', 'advanced'];
 const LEVEL_KM: Record<Level, number> = { beginner: 6, intermediate: 15, advanced: 30 };
@@ -23,15 +25,15 @@ export default function RhythmStep() {
   const p = useProfile();
   const haptics = p.haptics;
   return (
-    <Shell step={2} title="Qual é o seu *ritmo*?" subtitle="A gente ajusta as metas e o tamanho das montanhas pra você." onNext={() => router.push('/onboarding/daily')}>
+    <Shell step={2} title={t('onboarding.rhythmTitle')} subtitle={t('onboarding.rhythmSub')} onNext={() => router.push('/onboarding/daily')}>
       {ACTS.map((a) => (
-        <Choice key={a.id} icon={a.icon} photo={a.photo} title={a.title} subtitle={a.subtitle} selected={p.activity === a.id} onPress={() => p.set({ activity: a.id })} />
+        <Choice key={a.id} icon={a.icon} photo={a.photo} title={tDyn(`onboarding.act.${a.id}.title`)} subtitle={tDyn(`onboarding.act.${a.id}.sub`)} selected={p.activity === a.id} onPress={() => p.set({ activity: a.id })} />
       ))}
       <Card style={{ gap: space.l, marginTop: space.s }}>
         <View style={{ gap: space.s }}>
-          <Txt variant="headline">Experiência</Txt>
+          <Txt variant="headline">{t('onboarding.experience')}</Txt>
           <SegmentedControl
-            values={['Iniciante', 'Intermediário', 'Avançado']}
+            values={[t('onboarding.beginner'), t('onboarding.intermediate'), t('onboarding.advanced')]}
             selectedIndex={LEVELS.indexOf(p.level)}
             onChange={(e) => {
               const level = LEVELS[e.nativeEvent.selectedSegmentIndex];
@@ -41,9 +43,9 @@ export default function RhythmStep() {
         </View>
         <View style={{ gap: space.xs }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Txt variant="headline">Volume por semana</Txt>
+            <Txt variant="headline">{t('onboarding.weekly')}</Txt>
             <Txt variant="statM" tone="accent">
-              {p.weeklyKm} km
+              {num(distanceValue(p.weeklyKm * 1000, p.units))} {distUnit(p.units)}
             </Txt>
           </View>
           <Slider
@@ -59,11 +61,11 @@ export default function RhythmStep() {
             }}
           />
           <Txt variant="footnote" tone="secondary">
-            Um chute honesto. Dá pra mudar depois.
+            {t('onboarding.weeklyHint')}
           </Txt>
         </View>
         <View style={{ gap: space.s }}>
-          <Txt variant="headline">Dias por semana</Txt>
+          <Txt variant="headline">{t('onboarding.daysPerWeek')}</Txt>
           <SegmentedControl
             values={['2', '3', '4', '5', '6', '7']}
             selectedIndex={Math.max(0, p.daysPerWeek - 2)}

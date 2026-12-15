@@ -121,8 +121,21 @@ function partPoly(part: LoftPart, dx: number): number[] {
 function extraPoly(e: Extra, dx: number): number[] {
   const x = (e.x ?? 0) + dx;
   const h = e.h ?? 0.02;
+  // half-width of a footprint w × d seen from the front after a rotation around y
+  const across = (w: number, d: number) => (Math.abs(Math.cos(e.rotY ?? 0)) * w + Math.abs(Math.sin(e.rotY ?? 0)) * d) / 2;
   if (e.type === 'cone') return [x - (e.r ?? 0.01), e.y, x + (e.r ?? 0.01), e.y, x, e.y + h];
-  const w = e.type === 'box' ? (e.w ?? 0.05) / 2 : e.r ?? 0.05;
+  if (e.type === 'roof') {
+    const hw = across(e.w ?? 0.1, e.d ?? 0.1);
+    // gable faces the viewer only when the ridge runs front to back
+    if (Math.abs(Math.sin(e.rotY ?? 0)) < 0.5) return [x - hw, e.y, x + hw, e.y, x, e.y + h];
+    return [x - hw, e.y, x + hw, e.y, x + hw, e.y + h * 0.15, x - hw, e.y + h * 0.15];
+  }
+  if (e.type === 'ring') {
+    const rr = (e.r ?? 0.05) + (e.w ?? 0.006);
+    if (e.of === 'cone') return [x - rr, e.y, x + rr, e.y, x + rr * 0.6, e.y + h, x - rr * 0.6, e.y + h];
+    return [x - rr, e.y, x + rr, e.y, x + rr, e.y + h, x - rr, e.y + h];
+  }
+  const w = e.type === 'box' ? across(e.w ?? 0.05, e.d ?? 0.05) : e.r ?? 0.05;
   const y0 = e.type === 'torus' ? e.y - h : e.y;
   const y1 = e.type === 'torus' ? e.y + h : e.y + h;
   return [x - w, y0, x + w, y0, x + w, y1, x - w, y1];
@@ -135,11 +148,11 @@ function loft(l: Landmark): Silhouette {
   for (const dx of towers) {
     for (const p of spec.parts) polys.push(partPoly(p, dx));
     for (const e of spec.extras ?? []) {
-      if (spec.twin && e.type === 'box' && e.x == null) continue;
+      if (spec.twin && (e.shared || (e.type === 'box' && e.x == null))) continue;
       polys.push(extraPoly(e, dx));
     }
   }
-  if (spec.twin) for (const e of spec.extras ?? []) if (e.type === 'box' && e.x == null) polys.push(extraPoly(e, 0));
+  if (spec.twin) for (const e of spec.extras ?? []) if (e.shared || (e.type === 'box' && e.x == null)) polys.push(extraPoly(e, 0));
   if (spec.tilt) {
     const c = Math.cos(-spec.tilt);
     const s = Math.sin(-spec.tilt);

@@ -3,13 +3,12 @@ import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { Button, Icon, Txt } from '@/components/ui';
-import { addDays, dayKey, fromDayKey, plural } from '@/domain/format';
+import { addDays, dayKey, fromDayKey, weekdayShort } from '@/domain/format';
 import { todayActivities } from '@/domain/gamification';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { radius, space, useColors } from '@/theme';
-
-const DOW = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
 
 /** Streak details: 5-week calendar, best streak, oxygen cylinders. */
 export default function StreakSheet() {
@@ -18,6 +17,8 @@ export default function StreakSheet() {
   const oxygen = useGame((s) => s.oxygen);
   const oxyDays = useGame((s) => s.oxygenUsedDays);
   const items = useActivities((s) => s.items);
+  // Monday-first narrow weekday initials in the current locale (2024-01-01 was a Monday).
+  const dow = useMemo(() => Array.from({ length: 7 }, (_, i) => weekdayShort(new Date(2024, 0, 1 + i))), []);
   const doneToday = useMemo(() => todayActivities(items).length > 0, [items]);
 
   const weeks = useMemo(() => {
@@ -40,17 +41,17 @@ export default function StreakSheet() {
         <Icon name="flame" size={56} color={doneToday ? c.accent : c.gray2} />
         <View style={{ flex: 1 }}>
           <Txt variant="statXL">
-            {streak.current} {plural(streak.current, 'dia', 'dias')}
+            {t('streak.days', { count: streak.current })}
           </Txt>
           <Txt variant="subhead" tone="secondary">
-            {doneToday ? 'Chama acesa hoje.' : streak.current ? 'Mexa-se hoje para manter a chama.' : 'Comece hoje uma nova sequência.'} Recorde: {streak.best}.
+            {doneToday ? t('streak.litToday') : streak.current ? t('streak.moveToday') : t('streak.startToday')} {t('streak.best', { n: streak.best })}
           </Txt>
         </View>
       </View>
 
       <View style={{ gap: space.s, backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l }}>
         <View style={{ flexDirection: 'row' }}>
-          {DOW.map((d, i) => (
+          {dow.map((d, i) => (
             <Txt key={i} variant="caption2" tone="secondary" weight="700" align="center" style={{ flex: 1 }}>
               {d}
             </Txt>
@@ -88,7 +89,7 @@ export default function StreakSheet() {
 
       <View style={{ gap: space.m, backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="headline">Oxigênio</Txt>
+          <Txt variant="headline">{t('streak.oxygen')}</Txt>
           <View style={{ flexDirection: 'row', gap: 6 }}>
             {[0, 1, 2].map((i) => (
               <View key={i} style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: i < oxygen ? c.oxygenSoft : c.tertiaryFill, alignItems: 'center', justifyContent: 'center' }}>
@@ -98,11 +99,11 @@ export default function StreakSheet() {
           </View>
         </View>
         <Txt variant="callout" tone="secondary">
-          Cada cilindro protege sua sequência em um dia sem atividade. Ganhe um completando as 3 missões do dia ou a cada 7 dias seguidos. Máximo de 3.
+          {t('streak.oxygenHelp')}
         </Txt>
       </View>
 
-      {!doneToday ? <Button label="Iniciar atividade" icon="play" onPress={() => router.push('/run/setup')} /> : null}
+      {!doneToday ? <Button label={t('streak.start')} icon="play" onPress={() => router.push('/run/setup')} /> : null}
     </ScrollView>
   );
 }

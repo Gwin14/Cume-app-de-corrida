@@ -9,6 +9,7 @@
 import { elevationGain, estimateCalories } from '@/domain/geo';
 import type { NewActivity } from '@/domain/engine';
 import type { Activity, ActivityType, RoutePoint } from '@/domain/types';
+import { DICTS, LANGS, t, tDyn } from '@/i18n';
 
 import { isAndroid, isExpoGo, isIOS, optionalRequire } from './env';
 import { demoWorkouts } from './demo';
@@ -54,7 +55,9 @@ function toSeconds(q?: { unit: string; quantity: number }) {
 
 const appleHealth: HealthProvider = {
   id: 'apple-health',
-  name: 'Apple Saúde',
+  get name() {
+    return t('health.apple');
+  },
   async available() {
     const m = HK();
     if (!m) return false;
@@ -300,7 +303,9 @@ const healthConnect: HealthProvider = {
 
 export const demoProvider: HealthProvider = {
   id: 'demo',
-  name: 'Dados de exemplo',
+  get name() {
+    return t('services.demoName');
+  },
   available: async () => true,
   requestAccess: async () => true,
   fetchWorkouts: async (since) => demoWorkouts(since),
@@ -319,21 +324,33 @@ export function healthProvider(): HealthProvider {
   return nativeHealthProvider() ?? demoProvider;
 }
 
-export const nativeHealthName = isIOS ? 'Apple Saúde' : 'Health Connect';
+/** "Apple Saúde" / "Apple Health" / "Health Connect" in the current language. */
+export function healthName() {
+  return isIOS ? t('health.apple') : t('health.connect');
+}
 
-export function titleFor(type: ActivityType, ts: number) {
+function partOfDay(ts: number) {
   const h = new Date(ts).getHours();
-  const part = h < 5 ? 'na madrugada' : h < 12 ? 'matinal' : h < 18 ? 'à tarde' : 'noturna';
-  const name: Record<ActivityType, string> = {
-    run: 'Corrida',
-    walk: 'Caminhada',
-    hike: 'Trilha',
-    treadmill: 'Esteira',
-    stairs: 'Escadas',
-  };
-  if (part === 'na madrugada' || part === 'à tarde') return `${name[type]} ${part}`;
-  const female = type !== 'treadmill' ? (part === 'matinal' ? 'matinal' : 'noturna') : part === 'matinal' ? 'matinal' : 'noturna';
-  return `${name[type]} ${female}`;
+  return h < 5 ? 'night' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
+}
+
+/** Auto title ("Corrida matinal" / "Morning run"), in the current language. */
+export function titleFor(type: ActivityType, ts: number) {
+  return tDyn(`activityTitle.${type}.${partOfDay(ts)}`);
+}
+
+/**
+ * Titles are stored with the activity. Auto titles saved in Portuguese by older
+ * versions (or in another language before a switch) are shown in the current one;
+ * a title the user or the source app wrote is kept as is.
+ */
+export function displayTitle(a: Pick<Activity, 'title' | 'type' | 'startedAt'>) {
+  const part = partOfDay(a.startedAt);
+  const auto = LANGS.some((l) => {
+    const v = (DICTS[l].activityTitle as Record<string, Record<string, string>>)[a.type]?.[part];
+    return v === a.title;
+  });
+  return auto ? titleFor(a.type, a.startedAt) : a.title;
 }
 
 /** Remove activities already imported (same external id or same start ±2 min). */

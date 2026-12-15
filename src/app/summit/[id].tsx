@@ -9,7 +9,8 @@ import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Annotation, Button, DotGrid, Glow, Icon, Kicker, Photo, PressableScale, Scribble, Stat, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
 import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
-import { daysBetween, dayKey, distanceValue, distUnit, durationWords, meters, num, shortDate } from '@/domain/format';
+import { daysBetween, dayKey, distanceValue, distUnit, durationWords, meters, num, pct, shortDate } from '@/domain/format';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
@@ -47,7 +48,7 @@ export default function Summit() {
             </View>
           ) : null}
           <View style={{ position: 'absolute', left: space.xl, right: space.xl, bottom: space.l, gap: space.s }}>
-            <Kicker>{done ? 'Certificado de cume' : 'Em andamento'}</Kicker>
+            <Kicker>{done ? t('summit.certificate') : t('summit.inProgress')}</Kicker>
             <Txt variant="hero" tone="white" numberOfLines={3}>
               {l.name}
             </Txt>
@@ -89,21 +90,21 @@ export default function Summit() {
               </Animated.View>
               <View style={{ flex: 1, gap: 4 }}>
                 <Txt variant="label" tone="tertiary">
-                  {done ? `Cume Nº ${String(order).padStart(2, '0')}` : 'Ainda subindo'}
+                  {done ? t('summit.number', { n: String(order).padStart(2, '0') }) : t('summit.stillClimbing')}
                 </Txt>
                 <Txt variant="statM" tone={done ? 'accent' : 'white'}>
-                  {done ? shortDate(jp!.completedAt!) : `${Math.round(((jp?.progress ?? 0) / l.total) * 100)}%`}
+                  {done ? shortDate(jp!.completedAt!) : pct((jp?.progress ?? 0) / l.total)}
                 </Txt>
-                {done ? <Annotation rotate={-3}>missão cumprida</Annotation> : null}
+                {done ? <Annotation rotate={-3}>{t('summit.done')}</Annotation> : null}
               </View>
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.l, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.separator, paddingTop: space.l }}>
               {(
                 [
-                  ['Dias', days ? `${days}` : '—', ''],
-                  ['Atividades', `${acts.length}`, ''],
-                  ['Distância', num(distanceValue(m, units), 0), distUnit(units)],
-                  ['Tempo', sec ? durationWords(sec) : '—', ''],
+                  [t('summit.days'), days ? num(days) : '—', ''],
+                  [t('summit.activities'), num(acts.length), ''],
+                  [t('stat.distance'), num(distanceValue(m, units), 0), distUnit(units)],
+                  [t('stat.time'), sec ? durationWords(sec) : '—', ''],
                 ] as const
               ).map(([k, v, u]) => (
                 <View key={k} style={{ width: '50%' }}>
@@ -116,7 +117,7 @@ export default function Summit() {
       </ScrollView>
       <PressableScale
         onPress={() => router.back()}
-        accessibilityLabel="Fechar"
+        accessibilityLabel={t('common.close')}
         scaleTo={0.9}
         style={{ position: 'absolute', top: insets.top + space.s, right: space.l, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}
       >
@@ -125,12 +126,12 @@ export default function Summit() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: space.m, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.night }}>
         <PressableScale
           onPress={() => router.push({ pathname: '/share', params: { landmark: l.id } })}
-          accessibilityLabel="Compartilhar"
+          accessibilityLabel={t('common.share')}
           style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="share" size={20} color="#FFFFFF" />
         </PressableScale>
-        <Button label="Próximo cume" arrow style={{ flex: 1 }} onPress={() => router.dismissTo('/summits')} />
+        <Button label={t('summit.next')} arrow style={{ flex: 1 }} onPress={() => router.dismissTo('/summits')} />
       </View>
     </View>
   );

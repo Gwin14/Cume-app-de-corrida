@@ -3,6 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
 
 import { useProfile } from '@/store/profile';
+import { t } from '@/i18n';
 
 const isWeb = process.env.EXPO_OS === 'web';
 
@@ -50,9 +51,9 @@ export function removeAvatar() {
 export function editAvatar() {
   if (!useProfile.getState().avatarUri) return void pickAvatar();
   if (isWeb) return void pickAvatar();
-  Alert.alert('Foto de perfil', undefined, [
-    { text: 'Escolher outra foto', onPress: () => void pickAvatar() },
-    { text: 'Remover foto', style: 'destructive', onPress: removeAvatar },
-    { text: 'Cancelar', style: 'cancel' },
+  Alert.alert(t('services.avatar'), undefined, [
+    { text: t('services.avatarPick'), onPress: () => void pickAvatar() },
+    { text: t('services.avatarRemove'), style: 'destructive', onPress: removeAvatar },
+    { text: t('common.cancel'), style: 'cancel' },
   ]);
 }

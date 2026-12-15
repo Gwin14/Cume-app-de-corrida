@@ -8,7 +8,8 @@ import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Button, Icon, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
 import { startJourney } from '@/domain/engine';
-import { daysFromNow, meters, num } from '@/domain/format';
+import { daysFromNow, distLabel, meters } from '@/domain/format';
+import { t } from '@/i18n';
 import { journeyKm } from '@/domain/journey';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
@@ -21,27 +22,28 @@ export default function Challenge() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const scale = useProfile((s) => s.scale);
+  const units = useProfile((s) => s.units);
   const l = getLandmark(lid);
   const days = Math.max(1, Math.min(365, Number(d) || 30));
-  const who = (from || 'Um amigo').slice(0, 40);
+  const who = (from || t('share.aFriend')).slice(0, 40);
 
   if (!l) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.l, backgroundColor: c.groupedBackground, padding: space.xxl }}>
         <Txt variant="title3" align="center">
-          Desafio inválido
+          {t('challenge.invalid')}
         </Txt>
         <Txt tone="secondary" align="center">
-          Este link não aponta para um lugar que conhecemos.
+          {t('challenge.invalidMsg')}
         </Txt>
-        <Button label="Fechar" full={false} variant="secondary" onPress={() => router.back()} />
+        <Button label={t('common.close')} full={false} variant="secondary" onPress={() => router.back()} />
       </View>
     );
   }
   const km = journeyKm(l, scale);
   const accept = () => {
     startJourney(l.id, { deadline: daysFromNow(days), challenger: who });
-    toast({ icon: 'swords', title: 'Desafio aceito!', message: `${days} dias para chegar ao topo do ${l.name}.` });
+    toast({ icon: 'swords', title: t('challenge.accepted'), message: t('challenge.acceptedMsg', { days, name: l.name }) });
     router.dismissTo('/');
   };
 
@@ -54,20 +56,20 @@ export default function Challenge() {
         </View>
         <Animated.View entering={FadeInDown.duration(500)} style={{ alignItems: 'center', gap: space.s }}>
           <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.6 }}>
-            DESAFIO
+            {t('challenge.kicker')}
           </Txt>
           <Txt variant="title1" tone="white" align="center">
-            {who} te desafiou a subir o {l.name}
+            {t('challenge.title', { who, name: l.name })}
           </Txt>
           <Txt variant="body" style={{ color: 'rgba(255,255,255,0.65)' }} align="center">
-            {meters(l.total)} · {num(km, 1)} km de movimento em {days} dias. Quem chega primeiro?
+            {t('challenge.body', { h: meters(l.total, units), dist: distLabel(km * 1000, units, 1), days })}
           </Txt>
         </Animated.View>
         <LandmarkArt landmark={l} progress={0} height={170} width={width - space.xl * 2} base="#2A2A2A" />
       </View>
       <View style={{ gap: space.s }}>
-        <Button label="Aceitar desafio" icon="flag" haptic="medium" onPress={accept} />
-        <Button label="Agora não" variant="plain" onPress={() => router.back()} />
+        <Button label={t('challenge.accept')} icon="flag" haptic="medium" onPress={accept} />
+        <Button label={t('challenge.notNow')} variant="plain" onPress={() => router.back()} />
       </View>
     </View>
   );

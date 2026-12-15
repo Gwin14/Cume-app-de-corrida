@@ -10,6 +10,7 @@ import { easeOut, radius, space, useColors, type TypeVariant } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
 import { Txt } from './Txt';
+import { t } from '@/i18n';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -219,7 +220,7 @@ export function ArrowButton({
   );
   if (!onPress) return body;
   return (
-    <PressableScale onPress={onPress} haptic="light" scaleTo={0.92} hitSlop={8} accessibilityLabel={accessibilityLabel ?? 'Abrir'} style={style}>
+    <PressableScale onPress={onPress} haptic="light" scaleTo={0.92} hitSlop={8} accessibilityLabel={accessibilityLabel ?? t('misc.open')} style={style}>
       {body}
     </PressableScale>
   );

@@ -2,10 +2,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Icon, Photo, PressableScale, ProgressBar, Txt } from '@/components/ui';
-import { KIND_LABEL } from '@/data/landmarks';
+import { kindLabel } from '@/data/landmarks';
 import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
 import { meters } from '@/domain/format';
 import type { Landmark } from '@/domain/types';
+import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 
 /** B&W photo tile of a landmark — used in grids and pickers. */
@@ -31,6 +32,7 @@ export function LandmarkTile({
   onPress?: () => void;
 }) {
   const c = useColors();
+  const units = useProfile((s) => s.units);
   const own = hasLandmarkPhoto(landmark.id);
   const small = width < 160;
   return (
@@ -38,7 +40,7 @@ export function LandmarkTile({
       onPress={onPress}
       haptic="selection"
       scaleTo={0.97}
-      accessibilityLabel={`${landmark.name}, ${meters(landmark.total)}`}
+      accessibilityLabel={`${landmark.name}, ${meters(landmark.total, units)}`}
       accessibilityState={{ selected }}
       style={{ width, height, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.card }}
     >
@@ -52,7 +54,7 @@ export function LandmarkTile({
       <View style={{ position: 'absolute', top: space.m, left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ height: 24, paddingHorizontal: 9, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,5,0.55)', justifyContent: 'center' }}>
           <Txt variant="label" tone="white" style={{ fontSize: 10 }} numberOfLines={1}>
-            {small ? meters(landmark.total) : `${KIND_LABEL[landmark.kind]} · ${meters(landmark.total)}`}
+            {small ? meters(landmark.total, units) : `${kindLabel(landmark.kind)} · ${meters(landmark.total, units)}`}
           </Txt>
         </View>
         {done || locked ? (

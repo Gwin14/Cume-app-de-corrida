@@ -16,9 +16,27 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Permita a localização em segundo plano para continuar registrando sua atividade com a tela bloqueada.",
         "NSMotionUsageDescription": "O Cume usa o pedômetro e o barômetro para medir esteira e escadas.",
         "NSSupportsLiveActivities": true,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true,
+        "CFBundleLocalizations": [
+          "pt-BR",
+          "en",
+          "es",
+          "fr",
+          "de",
+          "it"
+        ],
+        "CFBundleDevelopmentRegion": "pt-BR"
       },
-      "icon": "./assets/icons/Cume.icon"
+      "icon": "./assets/icons/Cume.icon",
+      "entitlements": {
+        "com.apple.developer.icloud-container-identifiers": [
+          "iCloud.app.cume.ios"
+        ],
+        "com.apple.developer.icloud-services": [
+          "CloudKit"
+        ]
+      }
     },
     "android": {
       "package": "app.cume.android",
@@ -108,7 +126,7 @@
           "widgets": [
             {
               "name": "JourneyWidget",
-              "displayName": "Jornada",
+              "displayName": "Cume",
               "description": "Seu progresso rumo ao topo e o próximo marco.",
               "supportedFamilies": [
                 "systemSmall",
@@ -160,6 +178,14 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "locales": {
+      "pt-BR": "./locales/pt-BR.json",
+      "en": "./locales/en.json",
+      "es": "./locales/es.json",
+      "fr": "./locales/fr.json",
+      "de": "./locales/de.json",
+      "it": "./locales/it.json"
     }
   }
 }

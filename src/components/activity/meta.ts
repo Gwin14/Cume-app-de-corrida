@@ -1,5 +1,6 @@
 import type { IconName } from '@/components/ui/Icon';
 import type { ActivitySource, ActivityType } from '@/domain/types';
+import { tDyn } from '@/i18n';
 
 export const TYPE_ICON: Record<ActivityType, IconName> = {
   run: 'run',
@@ -9,20 +10,13 @@ export const TYPE_ICON: Record<ActivityType, IconName> = {
   stairs: 'stairs',
 };
 
-export const TYPE_LABEL: Record<ActivityType, string> = {
-  run: 'Corrida',
-  walk: 'Caminhada',
-  hike: 'Trilha',
-  treadmill: 'Esteira',
-  stairs: 'Escadas',
-};
+/** Label maps backed by the i18n dictionary (getters, so they follow the current language). */
+function labels<K extends string>(keys: K[], prefix: string): Record<K, string> {
+  const o = {} as Record<K, string>;
+  for (const k of keys) Object.defineProperty(o, k, { get: () => tDyn(`${prefix}.${k}`), enumerable: true });
+  return o;
+}
 
-export const SOURCE_LABEL: Record<ActivitySource, string> = {
-  app: 'Gravada no Cume',
-  'apple-health': 'Apple Saúde',
-  'health-connect': 'Health Connect',
-  gpx: 'Arquivo GPX',
-  tcx: 'Arquivo TCX',
-  manual: 'Manual',
-  demo: 'Exemplo',
-};
+export const TYPE_LABEL = labels<ActivityType>(['run', 'walk', 'hike', 'treadmill', 'stairs'], 'activity.type');
+
+export const SOURCE_LABEL = labels<ActivitySource>(['app', 'apple-health', 'health-connect', 'gpx', 'tcx', 'manual', 'demo'], 'activity.source');

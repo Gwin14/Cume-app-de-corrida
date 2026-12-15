@@ -3,9 +3,11 @@ import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { Card, Icon, SectionHeader, Txt } from '@/components/ui';
-import { duration, pace, paceUnit, shortDate, type Units } from '@/domain/format';
+import { duration, num, pace, paceUnit, shortDate, type Units } from '@/domain/format';
 import { bestEfforts } from '@/domain/timeline';
 import type { Activity, HeartRateData, RunningDynamics } from '@/domain/types';
+import { t, tDyn } from '@/i18n';
+import { healthName } from '@/services/health';
 import { fetchFitnessTrends, ZONES, zoneSeconds, type FitnessTrends } from '@/services/healthMetrics';
 import { radius, space, useColors } from '@/theme';
 
@@ -46,14 +48,14 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
   const total = zones.reduce((s, x) => s + x, 0) || 1;
   return (
     <View style={{ gap: space.m }}>
-      <SectionHeader title="Frequência cardíaca" />
+      <SectionHeader title={t('healthCards.hr')} />
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row' }}>
           {(
             [
-              ['Média', hr.avg],
-              ['Máxima', hr.max],
-              ['Mínima', hr.min],
+              [t('healthCards.avg'), hr.avg],
+              [t('healthCards.max'), hr.max],
+              [t('healthCards.min'), hr.min],
             ] as const
           ).map(([k, v]) => (
             <View key={k} style={{ flex: 1, gap: 2 }}>
@@ -80,7 +82,7 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
                   {z.name}
                 </Txt>
                 <Txt variant="caption" tone="secondary" style={{ width: 64 }} numberOfLines={1}>
-                  {z.label}
+                  {tDyn(`services.zone.${z.key}`)}
                 </Txt>
                 <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: c.tertiaryFill, overflow: 'hidden' }}>
                   <View style={{ width: `${Math.max(pct > 0 ? 2 : 0, pct * 100)}%`, height: 10, borderRadius: 5, backgroundColor: c.accent, opacity: ZONE_ALPHA[i] }} />
@@ -93,7 +95,7 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
           })}
         </View>
         <Txt variant="caption" tone="tertiary">
-          Zonas sobre FC máxima de {maxHr} bpm{hr.source ? ` · ${hr.source}` : ''}
+          {t('healthCards.zonesNote', { n: maxHr })}{hr.source ? ` · ${hr.source}` : ''}
         </Txt>
       </Card>
     </View>
@@ -102,15 +104,15 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
 
 export function DynamicsCard({ d }: { d: RunningDynamics }) {
   const cells = [
-    d.powerW ? ['Potência', `${d.powerW}`, 'W'] : null,
-    d.strideM ? ['Passada', d.strideM.toFixed(2).replace('.', ','), 'm'] : null,
-    d.verticalOscillationCm ? ['Oscilação vertical', d.verticalOscillationCm.toFixed(1).replace('.', ','), 'cm'] : null,
-    d.groundContactMs ? ['Contato com o solo', `${d.groundContactMs}`, 'ms'] : null,
+    d.powerW ? [t('healthCards.power'), num(d.powerW), 'W'] : null,
+    d.strideM ? [t('healthCards.stride'), num(d.strideM, 2, false), 'm'] : null,
+    d.verticalOscillationCm ? [t('healthCards.vOsc'), num(d.verticalOscillationCm, 1, false), 'cm'] : null,
+    d.groundContactMs ? [t('healthCards.gct'), num(d.groundContactMs), 'ms'] : null,
   ].filter((x): x is string[] => !!x);
   if (!cells.length) return null;
   return (
     <View style={{ gap: space.m }}>
-      <SectionHeader title="Mecânica de corrida" />
+      <SectionHeader title={t('healthCards.dynamics')} />
       <Card style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.l }}>
         {cells.map(([k, v, u]) => (
           <View key={k} style={{ width: '50%', gap: 2 }}>
@@ -137,7 +139,7 @@ export function BestEffortsCard({ a, units }: { a: Activity; units: Units }) {
   if (efforts.length < 2) return null;
   return (
     <View style={{ gap: space.m }}>
-      <SectionHeader title="Melhores marcas" />
+      <SectionHeader title={t('healthCards.bests')} />
       <Card style={{ gap: space.m }}>
         {efforts.map((e) => (
           <View key={e.label} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
@@ -164,26 +166,26 @@ export function BestEffortsCard({ a, units }: { a: Activity; units: Units }) {
 /** VO2 max, resting heart rate and recovery from Apple Health (watch users). */
 export function FitnessCard() {
   const c = useColors();
-  const [t, setT] = useState<FitnessTrends | null>(null);
+  const [ft, setFt] = useState<FitnessTrends | null>(null);
   useEffect(() => {
     let alive = true;
     fetchFitnessTrends()
-      .then((r) => alive && setT(r))
+      .then((r) => alive && setFt(r))
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
-  if (!t) return null;
-  const vo2Delta = t.vo2max && t.vo2max.series.length > 1 ? t.vo2max.value - t.vo2max.series[0][1] : 0;
+  if (!ft) return null;
+  const vo2Delta = ft.vo2max && ft.vo2max.series.length > 1 ? ft.vo2max.value - ft.vo2max.series[0][1] : 0;
   const cells = [
-    t.vo2max ? { k: 'VO₂ máx', v: t.vo2max.value.toFixed(1).replace('.', ','), u: 'ml/kg·min', note: vo2Delta ? `${vo2Delta > 0 ? '+' : ''}${vo2Delta.toFixed(1).replace('.', ',')} em 6 meses` : shortDate(t.vo2max.at) } : null,
-    t.restingHr ? { k: 'FC de repouso', v: `${t.restingHr.value}`, u: 'bpm', note: `média de 30 dias: ${t.restingHr.avg30}` } : null,
-    t.recovery ? { k: 'Recuperação', v: `${t.recovery.value}`, u: 'bpm/min', note: shortDate(t.recovery.at) } : null,
+    ft.vo2max ? { id: 'vo2', k: t('healthCards.vo2'), v: num(ft.vo2max.value, 1, false), u: 'ml/kg·min', note: vo2Delta ? t('healthCards.vo2Delta', { d: `${vo2Delta > 0 ? '+' : ''}${num(vo2Delta, 1, false)}` }) : shortDate(ft.vo2max.at) } : null,
+    ft.restingHr ? { id: 'rhr', k: t('healthCards.resting'), v: num(ft.restingHr.value), u: 'bpm', note: t('healthCards.restingAvg', { n: ft.restingHr.avg30 }) } : null,
+    ft.recovery ? { id: 'rec', k: t('healthCards.recovery'), v: num(ft.recovery.value), u: 'bpm/min', note: shortDate(ft.recovery.at) } : null,
   ].filter((x) => !!x);
   return (
     <View style={{ gap: space.m }}>
-      <SectionHeader title="Condicionamento" />
+      <SectionHeader title={t('healthCards.fitness')} />
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.l }}>
           {cells.map((x) => (
@@ -198,14 +200,14 @@ export function FitnessCard() {
                   {x.u}
                 </Txt>
               </Txt>
-              <Txt variant="caption" style={{ color: x.k === 'VO₂ máx' && vo2Delta > 0 ? c.accent : c.tertiaryLabel }}>
+              <Txt variant="caption" style={{ color: x.id === 'vo2' && vo2Delta > 0 ? c.accent : c.tertiaryLabel }}>
                 {x.note}
               </Txt>
             </View>
           ))}
         </View>
         <Txt variant="caption" tone="tertiary">
-          Medido pelo seu relógio e lido do Apple Saúde.
+          {t('healthCards.measured', { app: healthName() })}
         </Txt>
       </Card>
     </View>

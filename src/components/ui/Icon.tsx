@@ -4,6 +4,9 @@ import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 /** SF Symbols on iOS, Material Symbols on Android — one family per platform. */
 const MAP = {
   flame: ['flame.fill', 'local_fire_department'],
+  hourglass: ['hourglass', 'hourglass_top'],
+  cloud: ['icloud.fill', 'cloud'],
+  crown: ['crown.fill', 'military_tech'],
   mountain: ['mountain.2.fill', 'landscape'],
   run: ['figure.run', 'directions_run'],
   walk: ['figure.walk', 'directions_walk'],

@@ -19,7 +19,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, _env: WidgetEnvironment) => {
         </Text>
         <Spacer modifiers={[height(8)]} />
         <Text color={fg} style={{ fontSize: 16, fontWeight: '700' }}>
-          Escolha sua próxima jornada
+          {p.lPick}
         </Text>
       </Column>
     );
@@ -39,7 +39,7 @@ const JourneyWidgetView = (p: JourneyWidgetProps, _env: WidgetEnvironment) => {
       <LinearProgressIndicator progress={p.progress} color={accent} modifiers={[fillMaxWidth()]} />
       <Spacer modifiers={[height(6)]} />
       <Text color={secondary} maxLines={1} style={{ fontSize: 12 }}>
-        {`${p.climbed} de ${p.total} · ${p.streak} ${p.streak === 1 ? 'dia' : 'dias'} de sequência`}
+        {p.streakLine}
       </Text>
     </Column>
   );
@@ -57,4 +57,11 @@ export default createWidget<JourneyWidgetProps>('JourneyWidget', JourneyWidgetVi
   today: '0 km',
   goal: 0,
   empty: true,
+  climbedLine: '',
+  streakLabel: '',
+  streakLine: '',
+  lPick: 'Cume',
+  lTapToOpen: '',
+  lInlineEmpty: 'Cume',
+  lTodayGoal: '',
 });

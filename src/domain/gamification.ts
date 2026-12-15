@@ -4,21 +4,25 @@ import type { QuestItem } from '@/store/game';
 import { SCALE_M_PER_KM, type Profile, type Scale } from '@/store/profile';
 
 import { bestEffort } from './geo';
-import { dayKey, num } from './format';
+import { t, tDyn } from '@/i18n';
+
+import { dayKey, distLabel, meters as metersLabel, type Units } from './format';
 import type { Activity } from './types';
 
 /* ------------------------------ Ranks ------------------------------ */
 
 export const RANKS = [
-  { min: 0, title: 'Andarilho' },
-  { min: 200, title: 'Explorador' },
-  { min: 1000, title: 'Trilheiro' },
-  { min: 3000, title: 'Montanhista' },
-  { min: 8849, title: 'Everest Pessoal' },
-  { min: 20000, title: 'Alpinista' },
-  { min: 50000, title: 'Sherpa' },
-  { min: 100000, title: 'Lenda das Alturas' },
+  { min: 0, id: 'wanderer' },
+  { min: 200, id: 'explorer' },
+  { min: 1000, id: 'hiker' },
+  { min: 3000, id: 'mountaineer' },
+  { min: 8849, id: 'everest' },
+  { min: 20000, id: 'alpinist' },
+  { min: 50000, id: 'sherpa' },
+  { min: 100000, id: 'legend' },
 ] as const;
+
+export const rankTitle = (id: (typeof RANKS)[number]['id']) => t(`ranks.${id}`);
 
 export function rankFor(altitude: number) {
   let i = 0;
@@ -26,7 +30,7 @@ export function rankFor(altitude: number) {
   const cur = RANKS[i];
   const next = RANKS[i + 1];
   const progress = next ? (altitude - cur.min) / (next.min - cur.min) : 1;
-  return { level: i + 1, title: cur.title, next, progress, current: cur };
+  return { level: i + 1, title: rankTitle(cur.id), next, progress, current: cur };
 }
 
 /** “Altitude acumulada”: every km at your scale plus real elevation gain. */
@@ -49,6 +53,7 @@ export interface AchCtx {
   counters: { shares: number; imports: number; ghostWins: number; questDays: number };
   altitude: number;
   oxygenUsed: number;
+  seasonsDone: number;
 }
 
 export interface Achievement {
@@ -62,66 +67,71 @@ export interface Achievement {
 const maxDist = (c: AchCtx) => c.activities.reduce((m, a) => Math.max(m, a.distanceM), 0);
 const totalDist = (c: AchCtx) => c.activities.reduce((m, a) => m + a.distanceM, 0);
 
-export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'first_step', title: 'Primeiro passo', desc: 'Registre sua primeira atividade.', icon: 'walk', check: (c) => c.activities.length > 0 },
-  { id: 'first_checkpoint', title: 'Primeiro marco', desc: 'Alcance um checkpoint em uma jornada.', icon: 'flag', check: (c) => c.reachedCheckpoints > 0 },
-  { id: 'first_summit', title: 'Primeiro cume', desc: 'Conquiste seu primeiro marco.', icon: 'mountain', check: (c) => c.conquered.length >= 1 },
-  { id: 'summits_3', title: 'Colecionador de cumes', desc: 'Conquiste 3 marcos.', icon: 'trophy', check: (c) => c.conquered.length >= 3 },
-  { id: 'summits_10', title: 'Lenda do mapa', desc: 'Conquiste 10 marcos.', icon: 'globe', check: (c) => c.conquered.length >= 10 },
+const DEFS: Omit<Achievement, 'title' | 'desc'>[] = [
+  { id: 'first_step', icon: 'walk', check: (c) => c.activities.length > 0 },
+  { id: 'first_checkpoint', icon: 'flag', check: (c) => c.reachedCheckpoints > 0 },
+  { id: 'first_summit', icon: 'mountain', check: (c) => c.conquered.length >= 1 },
+  { id: 'summits_3', icon: 'trophy', check: (c) => c.conquered.length >= 3 },
+  { id: 'summits_10', icon: 'globe', check: (c) => c.conquered.length >= 10 },
   {
     id: 'brasil_3',
-    title: 'Orgulho nacional',
-    desc: 'Conquiste 3 marcos brasileiros.',
     icon: 'star',
     check: (c) => c.conquered.filter((id) => LANDMARK_BY_ID[id]?.region === 'brasil').length >= 3,
   },
-  { id: 'd5k', title: '5K', desc: 'Complete 5 km em uma atividade.', icon: 'medal', check: (c) => maxDist(c) >= 5000 },
-  { id: 'd10k', title: '10K', desc: 'Complete 10 km em uma atividade.', icon: 'medal', check: (c) => maxDist(c) >= 10000 },
-  { id: 'half', title: 'Meia maratona', desc: 'Complete 21,1 km em uma atividade.', icon: 'medal', check: (c) => maxDist(c) >= 21097 },
-  { id: 'full', title: 'Maratonista', desc: 'Complete 42,2 km em uma atividade.', icon: 'trophy', check: (c) => maxDist(c) >= 42195 },
-  { id: 'streak_3', title: 'Pegando o ritmo', desc: 'Sequência de 3 dias.', icon: 'flame', check: (c) => c.streak >= 3 },
-  { id: 'streak_7', title: 'Semana perfeita', desc: 'Sequência de 7 dias.', icon: 'flame', check: (c) => c.streak >= 7 },
-  { id: 'streak_30', title: 'Hábito de aço', desc: 'Sequência de 30 dias.', icon: 'flame', check: (c) => c.streak >= 30 },
-  { id: 'streak_100', title: 'Imparável', desc: 'Sequência de 100 dias.', icon: 'flame', check: (c) => c.streak >= 100 },
+  { id: 'd5k', icon: 'medal', check: (c) => maxDist(c) >= 5000 },
+  { id: 'd10k', icon: 'medal', check: (c) => maxDist(c) >= 10000 },
+  { id: 'half', icon: 'medal', check: (c) => maxDist(c) >= 21097 },
+  { id: 'full', icon: 'trophy', check: (c) => maxDist(c) >= 42195 },
+  { id: 'streak_3', icon: 'flame', check: (c) => c.streak >= 3 },
+  { id: 'streak_7', icon: 'flame', check: (c) => c.streak >= 7 },
+  { id: 'streak_30', icon: 'flame', check: (c) => c.streak >= 30 },
+  { id: 'streak_100', icon: 'flame', check: (c) => c.streak >= 100 },
   {
     id: 'early',
-    title: 'Madrugador',
-    desc: 'Comece uma atividade antes das 7h.',
     icon: 'sunrise',
     check: (c) => !!c.last && new Date(c.last.startedAt).getHours() < 7,
   },
   {
     id: 'night',
-    title: 'Coruja',
-    desc: 'Comece uma atividade depois das 21h.',
     icon: 'moon',
     check: (c) => !!c.last && new Date(c.last.startedAt).getHours() >= 21,
   },
   {
     id: 'climb_100',
-    title: 'Pernas de cabra',
-    desc: 'Ganhe 100 m de elevação real em uma atividade.',
     icon: 'arrowsUpDown',
     check: (c) => c.activities.some((a) => a.elevationGainM >= 100),
   },
   {
     id: 'stairs_50',
-    title: 'Escadaria',
-    desc: 'Suba 50 m em uma atividade de escada.',
     icon: 'stairs',
     check: (c) => c.activities.some((a) => a.type === 'stairs' && a.elevationGainM >= 50),
   },
-  { id: 'everest_total', title: 'Everest pessoal', desc: 'Acumule 8.849 m de altitude.', icon: 'mountain', check: (c) => c.altitude >= 8849 },
-  { id: 'total_100', title: '100 km', desc: 'Percorra 100 km no total.', icon: 'route', check: (c) => totalDist(c) >= 100000 },
-  { id: 'total_500', title: '500 km', desc: 'Percorra 500 km no total.', icon: 'route', check: (c) => totalDist(c) >= 500000 },
-  { id: 'total_1000', title: '1.000 km', desc: 'Percorra 1.000 km no total.', icon: 'route', check: (c) => totalDist(c) >= 1000000 },
-  { id: 'postcards_10', title: 'Álbum de viagem', desc: 'Colecione 10 cartões-postais.', icon: 'postcard', check: (c) => c.postcards >= 10 },
-  { id: 'importer', title: 'Tudo num lugar só', desc: 'Importe uma atividade.', icon: 'fileImport', check: (c) => c.counters.imports > 0 },
-  { id: 'sharer', title: 'Inspiração', desc: 'Compartilhe uma conquista.', icon: 'share', check: (c) => c.counters.shares > 0 },
-  { id: 'ghost', title: 'Mais rápido que o fantasma', desc: 'Vença uma corrida contra você mesmo.', icon: 'people', check: (c) => c.counters.ghostWins > 0 },
-  { id: 'oxygen', title: 'Fôlego extra', desc: 'Salve sua sequência com um cilindro de oxigênio.', icon: 'oxygen', check: (c) => c.oxygenUsed > 0 },
-  { id: 'quests_all', title: 'Missão cumprida', desc: 'Complete as 3 missões de um dia.', icon: 'checkCircle', check: (c) => c.counters.questDays > 0 },
+  { id: 'everest_total', icon: 'mountain', check: (c) => c.altitude >= 8849 },
+  { id: 'total_100', icon: 'route', check: (c) => totalDist(c) >= 100000 },
+  { id: 'total_500', icon: 'route', check: (c) => totalDist(c) >= 500000 },
+  { id: 'total_1000', icon: 'route', check: (c) => totalDist(c) >= 1000000 },
+  { id: 'postcards_10', icon: 'postcard', check: (c) => c.postcards >= 10 },
+  { id: 'importer', icon: 'fileImport', check: (c) => c.counters.imports > 0 },
+  { id: 'sharer', icon: 'share', check: (c) => c.counters.shares > 0 },
+  { id: 'ghost', icon: 'people', check: (c) => c.counters.ghostWins > 0 },
+  { id: 'oxygen', icon: 'oxygen', check: (c) => c.oxygenUsed > 0 },
+  { id: 'quests_all', icon: 'checkCircle', check: (c) => c.counters.questDays > 0 },
+  { id: 'season_1', icon: 'hourglass', check: (c) => c.seasonsDone >= 1 },
+  { id: 'season_4', icon: 'crown', check: (c) => c.seasonsDone >= 4 },
 ];
+
+/** Titles and descriptions come from the active language (achievements.<id>). */
+export const ACHIEVEMENTS: Achievement[] = DEFS.map((d) => ({
+  ...d,
+  get title() {
+    return tDyn(`achievements.${d.id}.title`);
+  },
+  get desc() {
+    return tDyn(`achievements.${d.id}.desc`);
+  },
+}));
+
+
 
 export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
@@ -155,12 +165,12 @@ export function generateQuests(day: string, p: Pick<Profile, 'dailyGoal' | 'scal
   const minutes = round((p.dailyGoal.kind === 'time' ? p.dailyGoal.value : goalM / 150) * (0.8 + rnd() * 0.5), 5);
 
   const pool: QuestItem[] = [
-    { id: 'distance', kind: 'distance', title: `Percorra ${num(distTarget / 1000, 1)} km`, target: distTarget, progress: 0, done: false },
-    { id: 'climb', kind: 'climb', title: `Suba ${num(climbTarget)} m na sua jornada`, target: climbTarget, progress: 0, done: false },
-    { id: 'time', kind: 'time', title: `Mova-se por ${minutes} minutos`, target: minutes * 60, progress: 0, done: false },
-    { id: 'early', kind: 'early', title: 'Comece uma atividade antes das 9h', target: 1, progress: 0, done: false },
-    { id: 'walk', kind: 'walk', title: 'Faça uma caminhada de 15 min', target: 15 * 60, progress: 0, done: false },
-    { id: 'share', kind: 'share', title: 'Compartilhe seu progresso', target: 1, progress: 0, done: false },
+    { id: 'distance', kind: 'distance', target: distTarget, progress: 0, done: false },
+    { id: 'climb', kind: 'climb', target: climbTarget, progress: 0, done: false },
+    { id: 'time', kind: 'time', target: minutes * 60, progress: 0, done: false },
+    { id: 'early', kind: 'early', target: 1, progress: 0, done: false },
+    { id: 'walk', kind: 'walk', target: 15 * 60, progress: 0, done: false },
+    { id: 'share', kind: 'share', target: 1, progress: 0, done: false },
   ];
   // Always one movement quest + two varied
   const first = rnd() > 0.5 ? pool[0] : pool[1];
@@ -171,6 +181,26 @@ export function generateQuests(day: string, p: Pick<Profile, 'dailyGoal' | 'scal
     if (!picks.includes(q)) picks.push(q);
   }
   return picks;
+}
+
+/** Quest title in the current language and units. */
+export function questTitle(q: Pick<QuestItem, 'kind' | 'target'>, units: Units = 'metric'): string {
+  switch (q.kind) {
+    case 'distance':
+      return t('quests.distance', { d: distLabel(q.target, units, 1) });
+    case 'climb':
+      return t('quests.climb', { h: metersLabel(q.target, units) });
+    case 'time':
+      return t('quests.time', { min: Math.round(q.target / 60) });
+    case 'early':
+      return t('quests.early');
+    case 'walk':
+      return t('quests.walk', { min: Math.round(q.target / 60) });
+    case 'share':
+      return t('quests.share');
+    case 'pace':
+      return t('quests.pace');
+  }
 }
 
 export function evaluateQuests(
@@ -213,9 +243,14 @@ export const PR_TARGETS = [
   { key: '1k', label: '1 km', meters: 1000 },
   { key: '5k', label: '5 km', meters: 5000 },
   { key: '10k', label: '10 km', meters: 10000 },
-  { key: '21k', label: 'Meia maratona', meters: 21097 },
-  { key: '42k', label: 'Maratona', meters: 42195 },
+  { key: '21k', label: 'half', meters: 21097 },
+  { key: '42k', label: 'full', meters: 42195 },
 ] as const;
+
+/** "5 km" stays universal; the long ones are words. */
+export function prLabel(key: string, fallback: string) {
+  return key === '21k' ? t('records.half') : key === '42k' ? t('records.full') : fallback;
+}
 
 export interface PR {
   key: string;
@@ -228,14 +263,14 @@ export interface PR {
 
 /** Best efforts; uses the GPS route when available, else whole-activity pace as an estimate. */
 export function personalRecords(acts: Activity[]): PR[] {
-  return PR_TARGETS.map((t) => {
-    let best: PR = { ...t, timeSec: null };
+  return PR_TARGETS.map((tg) => {
+    let best: PR = { ...tg, label: prLabel(tg.key, tg.label), timeSec: null };
     for (const a of acts) {
-      if (a.type === 'stairs' || a.distanceM < t.meters) continue;
+      if (a.type === 'stairs' || a.distanceM < tg.meters) continue;
       let sec: number | null = null;
-      if (a.route && a.route.length > 10) sec = bestEffort(a.route, t.meters);
-      if (sec == null) sec = (a.durationSec * t.meters) / a.distanceM;
-      if (sec && (best.timeSec == null || sec < best.timeSec)) best = { ...t, timeSec: sec, activityId: a.id, date: a.startedAt };
+      if (a.route && a.route.length > 10) sec = bestEffort(a.route, tg.meters);
+      if (sec == null) sec = (a.durationSec * tg.meters) / a.distanceM;
+      if (sec && (best.timeSec == null || sec < best.timeSec)) best = { ...best, timeSec: sec, activityId: a.id, date: a.startedAt };
     }
     return best;
   });

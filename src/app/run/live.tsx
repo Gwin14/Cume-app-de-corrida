@@ -21,7 +21,8 @@ import { TYPE_LABEL } from '@/components/activity/meta';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { DotGrid, Icon, Kicker, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
-import { dist, distLabel, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
+import { altitude, altitudeValue, altUnit, dist, distLabel, distUnit, duration, meters, num, pace, paceUnit } from '@/domain/format';
+import { t } from '@/i18n';
 import { takeActivityPhoto } from '@/services/photos';
 import { tracker, useTracker } from '@/services/tracker';
 import { stopSpeaking } from '@/services/voice';
@@ -54,10 +55,10 @@ function Countdown({ onDone }: { onDone: () => void }) {
         </Txt>
       </Animated.View>
       <Txt variant="script" style={{ color: c.onAccent, position: 'absolute', top: 120, transform: [{ rotate: '-6deg' }] }}>
-        respira fundo…
+        {t('live.breathe')}
       </Txt>
       <Txt variant="label" style={{ color: c.onAccent, position: 'absolute', bottom: 120 }}>
-        Prepare-se
+        {t('live.getReady')}
       </Txt>
     </View>
   );
@@ -75,8 +76,8 @@ function HoldToFinish({ onDone }: { onDone: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Segure para finalizar"
-      accessibilityHint="Mantenha pressionado por um segundo"
+      accessibilityLabel={t('live.holdToFinish')}
+      accessibilityHint={t('live.holdHint')}
       delayLongPress={900}
       onPressIn={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -181,7 +182,7 @@ export default function LiveRun() {
       const photo = await takeActivityPhoto(tracker.state.startedAt, tracker.state.lastLocation);
       if (photo) tracker.addPhoto(photo);
     } catch {
-      Alert.alert('Sem acesso à câmera', 'Permita o acesso à câmera nos Ajustes do iPhone para tirar fotos durante a atividade.');
+      Alert.alert(t('live.noCamera'), t('live.noCameraMsg'));
     } finally {
       setSnapping(false);
     }
@@ -200,17 +201,17 @@ export default function LiveRun() {
     if (!lastEvent) return null;
     if (lastEvent.kind === 'checkpoint') {
       const cp = getLandmark(lastEvent.landmarkId)?.checkpoints[lastEvent.index];
-      return cp ? { key: lastEvent.at, title: `Novo marco: ${cp.name}`, sub: cp.fact } : null;
+      return cp ? { key: lastEvent.at, title: t('live.newCheckpoint', { name: cp.name }), sub: cp.fact } : null;
     }
-    if (lastEvent.kind === 'goal') return { key: lastEvent.at, title: 'Meta concluída!', sub: 'Continue ou finalize quando quiser.' };
-    if (lastEvent.kind === 'split') return { key: lastEvent.at, title: `${lastEvent.index} ${distUnit(units)}`, sub: `Parcial em ${duration(lastEvent.splitSec)}` };
+    if (lastEvent.kind === 'goal') return { key: lastEvent.at, title: t('live.goalDone'), sub: t('live.goalDoneSub') };
+    if (lastEvent.kind === 'split') return { key: lastEvent.at, title: `${num(lastEvent.index)} ${distUnit(units)}`, sub: t('live.splitIn', { time: duration(lastEvent.splitSec) }) };
     return null;
   }, [lastEvent, units]);
   const [hiddenKey, setHiddenKey] = useState<number | null>(() => tracker.state.lastEvent?.at ?? null);
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setHiddenKey(banner.key), 5000);
-    return () => clearTimeout(t);
+    const h = setTimeout(() => setHiddenKey(banner.key), 5000);
+    return () => clearTimeout(h);
   }, [banner]);
   const showBanner = banner && banner.key !== hiddenKey ? banner : null;
 
@@ -219,14 +220,14 @@ export default function LiveRun() {
 
   const elapsedSec = elapsedMs / 1000;
   const avgPace = pace(elapsedSec, distanceM, units);
-  const curPace = currentPace ? pace(currentPace, 1000, 'metric') : avgPace;
+  const curPace = currentPace ? pace(currentPace, 1000, units) : avgPace;
   const progress = journey ? Math.min(1, (journey.base + credit) / journey.l.total) : 0;
 
   const goal =
     mode.kind === 'distance'
-      ? { p: distanceM / mode.meters, label: `${distLabel(distanceM, units, 2)} de ${distLabel(mode.meters, units, 1)}` }
+      ? { p: distanceM / mode.meters, label: t('live.xOfY', { x: distLabel(distanceM, units, 2), y: distLabel(mode.meters, units, 1) }) }
       : mode.kind === 'time'
-        ? { p: elapsedSec / mode.seconds, label: `${duration(elapsedSec)} de ${duration(mode.seconds)}` }
+        ? { p: elapsedSec / mode.seconds, label: t('live.xOfY', { x: duration(elapsedSec), y: duration(mode.seconds) }) }
         : null;
 
   const finish = async () => {
@@ -235,16 +236,16 @@ export default function LiveRun() {
     const r = await tracker.finish();
     if (r) router.replace({ pathname: '/run/summary/[id]', params: { id: r.activityId } });
     else {
-      Alert.alert('Atividade muito curta', 'Não salvamos atividades com menos de 30 segundos.');
+      Alert.alert(t('live.tooShort'), t('live.tooShortMsg'));
       router.back();
     }
   };
 
   const discard = () =>
-    Alert.alert('Descartar atividade?', 'Nada desta atividade será salvo.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('live.discardQ'), t('live.discardMsg'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Descartar',
+        text: t('live.discard'),
         style: 'destructive',
         onPress: () => {
           setFinishing(true);
@@ -255,7 +256,20 @@ export default function LiveRun() {
     ]);
 
   const paused = status === 'paused';
-  const gpsLabel = source === 'simulated' ? 'GPS simulado' : source === 'pedometer' ? 'Pedômetro' : source === 'barometer' ? 'Barômetro' : gps === 'good' ? 'GPS forte' : gps === 'weak' ? 'GPS fraco' : gps === 'off' ? 'Sem GPS' : 'Buscando GPS';
+  const gpsLabel =
+    source === 'simulated'
+      ? t('live.gpsSim')
+      : source === 'pedometer'
+        ? t('live.pedometer')
+        : source === 'barometer'
+          ? t('live.barometer')
+          : gps === 'good'
+            ? t('live.gpsGood')
+            : gps === 'weak'
+              ? t('live.gpsWeak')
+              : gps === 'off'
+                ? t('live.gpsOff')
+                : t('live.gpsSearching');
   const gpsColor = source !== 'gps' || gps === 'good' ? c.accent : gps === 'weak' ? '#FFB547' : WHITE60;
   const canMap = type !== 'treadmill' && type !== 'stairs';
 
@@ -271,12 +285,12 @@ export default function LiveRun() {
             {gpsLabel}
           </Txt>
         </View>
-        <Kicker>{paused ? 'Pausada' : TYPE_LABEL[type]}</Kicker>
+        <Kicker>{paused ? t('live.paused') : TYPE_LABEL[type]}</Kicker>
         <View style={{ flexDirection: 'row', gap: space.s }}>
           {canMap ? (
             <PressableScale
               onPress={() => setView(view === 'map' ? 'stats' : 'map')}
-              accessibilityLabel={view === 'map' ? 'Mostrar números' : 'Mostrar mapa'}
+              accessibilityLabel={view === 'map' ? t('live.showStats') : t('live.showMap')}
               scaleTo={0.9}
               style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
             >
@@ -285,7 +299,7 @@ export default function LiveRun() {
           ) : null}
           <PressableScale
             onPress={() => setProfile({ voice: { ...voice, enabled: !voice.enabled } })}
-            accessibilityLabel={voice.enabled ? 'Silenciar treinador' : 'Ativar treinador'}
+            accessibilityLabel={voice.enabled ? t('live.muteCoach') : t('live.unmuteCoach')}
             scaleTo={0.9}
             style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
           >
@@ -306,7 +320,7 @@ export default function LiveRun() {
               {meters(journey.base + credit, units)}
             </Txt>
             <Txt variant="statS" style={{ color: c.accent, fontSize: 13 }}>
-              +{meters(credit, units)} agora
+              {t('live.now', { m: meters(credit, units) })}
             </Txt>
           </View>
         </View>
@@ -324,21 +338,21 @@ export default function LiveRun() {
             {dist(distanceM, units, 2)}
           </Txt>
           <Txt variant="label" style={{ color: c.accent }}>
-            {units === 'imperial' ? 'milhas' : 'quilômetros'}
+            {units === 'imperial' ? t('live.miles') : t('live.kilometers')}
           </Txt>
         </View>
         <View style={{ flexDirection: 'row', marginTop: view === 'map' && canMap ? 0 : space.xxxl, borderTopWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)', paddingTop: space.l }}>
-          <LiveStat first label="Tempo" value={duration(elapsedSec)} />
-          <LiveStat label={`Ritmo ${paceUnit(units)}`} value={curPace} />
-          <LiveStat label={type === 'stairs' ? 'Subida' : 'Elevação'} value={`${Math.round(elevGainM)}`} unit="m" />
+          <LiveStat first label={t('stat.time')} value={duration(elapsedSec)} />
+          <LiveStat label={t('stat.pace', { unit: paceUnit(units) })} value={curPace} />
+          <LiveStat label={type === 'stairs' ? t('stat.climb') : t('stat.elevation')} value={num(altitudeValue(elevGainM, units))} unit={altUnit(units)} />
         </View>
         {steps > 0 && type !== 'stairs' ? (
           <View style={{ flexDirection: 'row', gap: space.l, marginTop: space.m }}>
             <Txt mono variant="footnote" style={{ color: WHITE60 }}>
-              CADÊNCIA <Txt mono variant="footnote" tone="white" weight="700">{cadence ?? '—'}</Txt> spm
+              {t('live.cadence')} <Txt mono variant="footnote" tone="white" weight="700">{cadence ?? '—'}</Txt> spm
             </Txt>
             <Txt mono variant="footnote" style={{ color: WHITE60 }}>
-              PASSOS <Txt mono variant="footnote" tone="white" weight="700">{steps.toLocaleString('pt-BR')}</Txt>
+              {t('live.steps')} <Txt mono variant="footnote" tone="white" weight="700">{num(steps)}</Txt>
             </Txt>
           </View>
         ) : null}
@@ -358,10 +372,10 @@ export default function LiveRun() {
           >
             <View>
               <Txt variant="label" style={{ color: interval.phase === 'run' ? c.onAccent : WHITE60 }}>
-                Série {interval.rep} de {mode.reps}
+                {t('live.rep', { x: interval.rep, y: mode.reps })}
               </Txt>
               <Txt variant="title1" style={{ color: interval.phase === 'run' ? c.onAccent : '#FFFFFF' }}>
-                {interval.phase === 'run' ? 'Corra' : 'Caminhe'}
+                {interval.phase === 'run' ? t('live.run') : t('live.walk')}
               </Txt>
             </View>
             <Txt variant="statL" style={{ color: interval.phase === 'run' ? c.onAccent : '#FFFFFF' }}>
@@ -374,11 +388,11 @@ export default function LiveRun() {
           <View style={{ marginTop: space.xl, borderRadius: radius.card, borderCurve: 'continuous', padding: space.l, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.14)', flexDirection: 'row', alignItems: 'center', gap: space.m }}>
             <Icon name="people" size={22} color={ghostDelta >= 0 ? c.accent : '#FF5A4E'} />
             <Txt variant="headline" tone="white" style={{ flex: 1 }}>
-              {ghostDelta >= 0 ? 'À frente do fantasma' : 'Atrás do fantasma'}
+              {ghostDelta >= 0 ? t('live.ahead') : t('live.behind')}
             </Txt>
             <Txt variant="statM" style={{ color: ghostDelta >= 0 ? c.accent : '#FF5A4E' }}>
               {ghostDelta >= 0 ? '+' : '−'}
-              {Math.round(Math.abs(ghostDelta))} m
+              {altitude(Math.abs(ghostDelta), units)}
             </Txt>
           </View>
         ) : null}
@@ -387,7 +401,7 @@ export default function LiveRun() {
           <View style={{ marginTop: space.xl, gap: space.s }}>
             <ProgressBar value={Math.min(1, goal.p)} track="rgba(255,255,255,0.14)" duration={400} />
             <Txt variant="label" style={{ color: goal.p >= 1 ? c.accent : WHITE60 }} align="center">
-              {goal.p >= 1 ? 'Meta concluída' : goal.label}
+              {goal.p >= 1 ? t('live.goalReached') : goal.label}
             </Txt>
           </View>
         ) : null}
@@ -398,7 +412,7 @@ export default function LiveRun() {
               <PressableScale
                 key={d}
                 onPress={() => tracker.nudge(d)}
-                accessibilityLabel={d > 0 ? 'Somar 100 metros' : 'Tirar 100 metros'}
+                accessibilityLabel={d > 0 ? t('live.add100', { d: altitude(100, 'metric') }) : t('live.sub100', { d: altitude(100, 'metric') })}
                 haptic="selection"
                 style={{ height: 38, paddingHorizontal: space.l, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', flexDirection: 'row', alignItems: 'center', gap: 6 }}
               >
@@ -420,27 +434,27 @@ export default function LiveRun() {
               <View style={{ height: 84, justifyContent: 'center' }}>
                 <PressableScale
                   onPress={discard}
-                  accessibilityLabel="Descartar"
+                  accessibilityLabel={t('live.discard')}
                   style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="trash" size={20} color={WHITE60} />
                 </PressableScale>
               </View>
               <Txt variant="label" style={{ color: WHITE60 }}>
-                Descartar
+                {t('live.discard')}
               </Txt>
             </View>
             <View style={{ flex: 1, alignItems: 'center', gap: space.s }}>
               <PressableScale
                 onPress={() => tracker.resume()}
                 haptic="medium"
-                accessibilityLabel="Retomar"
+                accessibilityLabel={t('live.resume')}
                 style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 40px rgba(212,255,58,0.35)' }}
               >
                 <Icon name="play" size={30} color={c.onAccent} />
               </PressableScale>
               <Txt variant="label" style={{ color: WHITE60 }}>
-                Retomar
+                {t('live.resume')}
               </Txt>
             </View>
             <View style={{ flex: 1, alignItems: 'center' }}>
@@ -453,7 +467,7 @@ export default function LiveRun() {
             <PressableScale
               onPress={() => tracker.pause()}
               haptic="medium"
-              accessibilityLabel="Pausar"
+              accessibilityLabel={t('live.pause')}
               disabled={finishing}
               style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 48px rgba(212,255,58,0.35)' }}
             >
@@ -464,7 +478,7 @@ export default function LiveRun() {
                 onPress={snap}
                 haptic="light"
                 disabled={finishing || snapping}
-                accessibilityLabel={photoCount ? `Tirar foto, ${photoCount} até agora` : 'Tirar foto'}
+                accessibilityLabel={photoCount ? t('live.photoN', { n: photoCount }) : t('live.photo')}
                 style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', opacity: snapping ? 0.5 : 1 }}
               >
                 <Icon name="camera" size={20} color="#FFFFFF" />

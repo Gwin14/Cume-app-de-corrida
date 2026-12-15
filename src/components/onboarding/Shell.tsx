@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AccentTitle, Button, Icon, Kicker, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 export const ONBOARDING_STEPS = 6;
 
@@ -34,7 +35,7 @@ export function Shell({
   title,
   subtitle,
   children,
-  cta = 'Continuar',
+  cta = t('common.continue'),
   onNext,
   disabled,
   secondary,
@@ -60,7 +61,7 @@ export function Shell({
           onPress={() => router.back()}
           hitSlop={12}
           scaleTo={0.9}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={t('common.back')}
           style={{
             width: 40,
             height: 40,

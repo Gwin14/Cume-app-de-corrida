@@ -8,6 +8,7 @@ import { meters, shortDate } from '@/domain/format';
 import { useGame } from '@/store/game';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** Postcard for a reached checkpoint (form sheet). */
 export default function CheckpointSheet() {
@@ -27,7 +28,7 @@ export default function CheckpointSheet() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icon name="postcard" size={14} color={c.accent} />
             <Txt variant="caption" weight="700" style={{ color: c.accent, letterSpacing: 1.2 }}>
-              CARTÃO-POSTAL
+              {t('postcards.caps')}
             </Txt>
           </View>
           {at ? (
@@ -54,7 +55,7 @@ export default function CheckpointSheet() {
           {cp.fact}
         </Txt>
       </View>
-      <Button label="Compartilhar cartão" icon="share" variant="tinted" onPress={() => router.push({ pathname: '/share', params: { checkpoint: `${l.id}:${i}` } })} />
+      <Button label={t('postcards.share')} icon="share" variant="tinted" onPress={() => router.push({ pathname: '/share', params: { checkpoint: `${l.id}:${i}` } })} />
     </ScrollView>
   );
 }

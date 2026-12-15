@@ -4,7 +4,7 @@ import { getLandmark, LANDMARK_BY_ID } from '@/data/landmarks';
 import { deletePhotoFile } from '@/services/photos';
 import { autoGear } from '@/store/gear';
 import { useActivities } from '@/store/activities';
-import { useGame } from '@/store/game';
+import { useGame, type QuestItem } from '@/store/game';
 import { useJourney, type JourneyProgress } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { uid } from '@/store/storage';
@@ -20,6 +20,7 @@ import {
   todayActivities,
 } from './gamification';
 import { creditFor, kmForUnits, reachedIndices, unitsForKm } from './journey';
+import { activeInstances, seasonProgress } from './seasons';
 import type { Activity } from './types';
 
 export type Reward =
@@ -28,11 +29,13 @@ export type Reward =
   | { kind: 'summit'; landmarkId: string }
   | { kind: 'streak'; from: number; to: number }
   | { kind: 'dailyGoal' }
-  | { kind: 'quest'; title: string }
+  | { kind: 'quest'; quest: Pick<QuestItem, 'kind' | 'target'> }
   | { kind: 'questsAll'; oxygenEarned: boolean }
   | { kind: 'achievement'; id: string }
   | { kind: 'rank'; level: number; title: string }
-  | { kind: 'pr'; label: string; timeSec: number };
+  | { kind: 'pr'; label: string; timeSec: number }
+  | { kind: 'season'; seasonId: string; key: string }
+  | { kind: 'seasonCheckpoint'; seasonId: string; landmarkId: string; index: number };
 
 export type NewActivity = Omit<Activity, 'id' | 'credit' | 'landmarkId'> & { id?: string };
 
@@ -159,6 +162,7 @@ function achievementContext() {
     counters: g.counters,
     altitude: lifetimeAltitude(acts, useProfile.getState().scale),
     oxygenUsed: g.oxygenUsedDays.length,
+    seasonsDone: Object.keys(g.seasons ?? {}).length,
   };
 }
 
@@ -268,7 +272,7 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
     const evaluated = evaluateQuests(q.items, todayActivities(acts), { shares: 0 });
     for (const item of evaluated) {
       const was = q.items.find((x) => x.id === item.id);
-      if (item.done && !was?.done) rewards.push({ kind: 'quest', title: item.title });
+      if (item.done && !was?.done) rewards.push({ kind: 'quest', quest: { kind: item.kind, target: item.target } });
     }
     let rewarded = q.rewarded;
     if (!rewarded && evaluated.every((x) => x.done)) {
@@ -296,10 +300,38 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
     }
   });
 
+  rewards.push(...checkSeasons(actsBefore, acts));
+
   rewards.push(...checkAchievements(created[created.length - 1]));
 
   useRewards.setState({ rewards, activityIds: created.map((c) => c.id) });
   return { rewards, ids: created.map((c) => c.id) };
+}
+
+/**
+ * Seasons: progress is recomputed from the window's activities; new checkpoints
+ * become postcards and finishing in time stores the edition as a reward.
+ */
+export function checkSeasons(before: Activity[], after: Activity[]): Reward[] {
+  const out: Reward[] = [];
+  const g = useGame.getState();
+  const seasons = { ...(g.seasons ?? {}) };
+  const postcards = { ...g.postcards };
+  for (const inst of activeInstances()) {
+    const was = seasonProgress(inst, before);
+    const now = seasonProgress(inst, after);
+    for (const i of now.reached) {
+      if (was.reached.includes(i)) continue;
+      postcards[`${inst.landmark.id}:${i}`] ??= Date.now();
+      if (i < inst.landmark.checkpoints.length - 1) out.push({ kind: 'seasonCheckpoint', seasonId: inst.season.id, landmarkId: inst.landmark.id, index: i });
+    }
+    if (now.done && !seasons[inst.key]) {
+      seasons[inst.key] = Date.now();
+      out.push({ kind: 'season', seasonId: inst.season.id, key: inst.key });
+    }
+  }
+  useGame.getState().set({ seasons, postcards });
+  return out;
 }
 
 /** Quests that depend on actions outside activities (sharing). */

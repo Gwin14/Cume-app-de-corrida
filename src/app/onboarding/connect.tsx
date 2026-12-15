@@ -6,9 +6,10 @@ import { View } from 'react-native';
 import { Shell } from '@/components/onboarding/Shell';
 import { Button, Card, Icon, IconTile, Toggle, Txt } from '@/components/ui';
 import { isExpoGo } from '@/services/env';
-import { nativeHealthName, nativeHealthProvider } from '@/services/health';
+import { healthName, nativeHealthProvider } from '@/services/health';
 import { ensureNotificationPermission } from '@/services/notifications';
 import { useOnboarding } from '@/store/onboarding';
+import { t } from '@/i18n';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { space, useColors } from '@/theme';
@@ -33,12 +34,12 @@ export default function ConnectStep() {
     if (ok) {
       ob.set({ importHealth: true });
       p.set({ health: { ...p.health, enabled: true, writeBack: true } });
-    } else toast({ icon: 'info', tone: 'neutral', title: 'Sem acesso', message: `Você pode conectar o ${nativeHealthName} depois em Ajustes.` });
+    } else toast({ icon: 'info', tone: 'neutral', title: t('onboardingConnect.noAccess'), message: t('onboardingConnect.noAccessMsg', { name: healthName() }) });
   };
 
   const toggleReminder = async (on: boolean) => {
     if (on && !(await ensureNotificationPermission())) {
-      toast({ icon: 'bell', tone: 'neutral', title: 'Notificações desativadas', message: 'Ative nos Ajustes do sistema para receber lembretes.' });
+      toast({ icon: 'bell', tone: 'neutral', title: t('onboardingConnect.notifOff'), message: t('onboardingConnect.notifOffMsg') });
       return;
     }
     p.set({ reminder: { ...p.reminder, enabled: on } });
@@ -48,23 +49,23 @@ export default function ConnectStep() {
   time.setHours(p.reminder.hour, p.reminder.minute, 0, 0);
 
   return (
-    <Shell step={4} title="Conecte e não perca *nada*" subtitle="Tudo é opcional e fica só no seu aparelho." onNext={() => router.push('/onboarding/pick')}>
+    <Shell step={4} title={t('onboardingConnect.title')} subtitle={t('onboardingConnect.sub')} onNext={() => router.push('/onboarding/pick')}>
       <Card style={{ gap: space.l }}>
         <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
           <IconTile name="health" size={44} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="headline">{native ? nativeHealthName : 'Treinos de exemplo'}</Txt>
+            <Txt variant="headline">{native ? healthName() : t('onboardingConnect.demo')}</Txt>
             <Txt variant="footnote" tone="secondary">
               {native
-                ? 'Corridas e caminhadas do relógio ou de outros apps entram sozinhas na sua jornada.'
+                ? t('onboardingConnect.healthBody')
                 : isExpoGo
-                  ? 'No Expo Go a integração nativa fica desligada. Use treinos de exemplo para ver a mágica acontecer.'
-                  : 'Use treinos de exemplo para experimentar o app.'}
+                  ? t('onboardingConnect.expoGoBody')
+                  : t('onboardingConnect.demoBody')}
             </Txt>
           </View>
         </View>
         <Button
-          label={connected ? (native ? 'Conectado' : 'Treinos de exemplo ativados') : native ? `Conectar ${nativeHealthName}` : 'Usar treinos de exemplo'}
+          label={connected ? (native ? t('onboardingConnect.connected') : t('onboardingConnect.demoOn')) : native ? t('onboardingConnect.connect', { name: healthName() }) : t('onboardingConnect.useDemo')}
           icon={connected ? 'checkCircle' : 'link'}
           variant={connected ? 'tinted' : 'primary'}
           size="md"
@@ -76,9 +77,9 @@ export default function ConnectStep() {
         <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
           <IconTile name="bell" size={44} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="headline">Lembrete diário</Txt>
+            <Txt variant="headline">{t('onboardingConnect.reminder')}</Txt>
             <Txt variant="footnote" tone="secondary">
-              Um toque gentil, com o próximo marco da sua montanha.
+              {t('onboardingConnect.reminderBody')}
             </Txt>
           </View>
           <Toggle value={p.reminder.enabled} onValueChange={toggleReminder} />
@@ -88,7 +89,7 @@ export default function ConnectStep() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
               <Icon name="clock" size={15} color={c.secondaryLabel} />
               <Txt variant="callout" tone="secondary">
-                Horário
+                {t('onboardingConnect.time')}
               </Txt>
             </View>
             <DateTimePicker

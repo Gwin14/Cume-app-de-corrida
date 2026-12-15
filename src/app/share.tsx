@@ -18,7 +18,8 @@ import { Button, Chip, DotGrid, Icon, Kicker, PressableScale, Scribble, Txt } fr
 import { getLandmark } from '@/data/landmarks';
 import { landmarkPhoto } from '@/data/photos';
 import { noteShare } from '@/domain/engine';
-import { distLabel, duration, meters, pace, paceUnit, shortDate } from '@/domain/format';
+import { altitude, distLabel, duration, meters, pace, pct, paceUnit, shortDate } from '@/domain/format';
+import { t, tDyn } from '@/i18n';
 import type { Activity, Landmark } from '@/domain/types';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
@@ -33,7 +34,6 @@ type Template = 'journey' | 'route' | '3d' | 'sticker';
 type Bg = 'night' | 'accent' | 'landmark' | 'photo';
 type Format = 'story' | 'post' | 'square';
 const RATIO: Record<Format, number> = { story: 16 / 9, post: 5 / 4, square: 1 };
-const FORMAT_LABEL: Record<Format, string> = { story: 'Story', post: 'Post', square: 'Quadrado' };
 
 interface CardData {
   landmark?: Landmark;
@@ -57,11 +57,11 @@ function useCardData(): CardData | null {
       landmark: l,
       progress: l && jp ? (jp.completedAt ? 1 : Math.min(1, jp.progress / l.total)) : 0,
       kicker: l ? `${TYPE_LABEL[a.type].toUpperCase()} · ${shortDate(a.startedAt).toUpperCase()}` : TYPE_LABEL[a.type].toUpperCase(),
-      headline: a.videoTitle?.trim() || (l && a.credit > 0 ? `+${meters(a.credit, units)} no ${l.name}` : distLabel(a.distanceM, units)),
+      headline: a.videoTitle?.trim() || (l && a.credit > 0 ? t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name }) : distLabel(a.distanceM, units)),
       stats: [
-        ['Distância', distLabel(a.distanceM, units)],
-        ['Tempo', duration(a.durationSec)],
-        a.type === 'stairs' ? ['Subida', `${Math.round(a.elevationGainM)} m`] : [`Ritmo ${paceUnit(units)}`, pace(a.durationSec, a.distanceM, units)],
+        [t('stat.distance'), distLabel(a.distanceM, units)],
+        [t('stat.time'), duration(a.durationSec)],
+        a.type === 'stairs' ? [t('stat.climb'), altitude(a.elevationGainM, units)] : [t('stat.pace', { unit: paceUnit(units) }), pace(a.durationSec, a.distanceM, units)],
       ],
       activity: a,
     };
@@ -76,12 +76,12 @@ function useCardData(): CardData | null {
     return {
       landmark: l,
       progress: cp ? cp.at / l.total : done ? 1 : jp ? jp.progress / l.total : 0,
-      kicker: cp ? 'CARTÃO-POSTAL' : done ? 'CUME CONQUISTADO' : 'EM JORNADA',
-      headline: cp ? cp.name : done ? l.name : `${Math.round(((jp?.progress ?? 0) / l.total) * 100)}% do ${l.name}`,
+      kicker: cp ? t('shareScreen.postcard') : done ? t('shareScreen.conquered') : t('shareScreen.onJourney'),
+      headline: cp ? cp.name : done ? l.name : t('shareScreen.pctOf', { pct: pct((jp?.progress ?? 0) / l.total), name: l.name }),
       stats: [
-        [l.kind === 'crossing' ? 'Distância' : 'Altura', meters(cp ? cp.at : l.total, units)],
-        ['Lugar', l.place],
-        ['Sequência', `${streak} ${streak === 1 ? 'dia' : 'dias'}`],
+        [l.kind === 'crossing' ? t('stat.distance') : t('stat.height'), meters(cp ? cp.at : l.total, units)],
+        [t('stat.place'), l.place],
+        [t('stat.streak'), t('common.days', { count: streak })],
       ],
     };
   }
@@ -262,7 +262,7 @@ export default function ShareScreen() {
   if (!data) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.groupedBackground }}>
-        <Txt tone="secondary">Nada para compartilhar.</Txt>
+        <Txt tone="secondary">{t('shareScreen.nothing')}</Txt>
       </View>
     );
   }
@@ -295,7 +295,7 @@ export default function ShareScreen() {
   const noirChip = picked ? (
     <>
       <View style={{ width: 1, backgroundColor: c.separator, marginHorizontal: space.xs }} />
-      <Chip label={filtering ? 'Aplicando filtro…' : 'Filtro P&B'} icon="wand" selected={noir} onPress={toggleNoir} />
+      <Chip label={filtering ? t('shareScreen.filtering') : t('shareScreen.noir')} icon="wand" selected={noir} onPress={toggleNoir} />
     </>
   ) : null;
 
@@ -311,11 +311,11 @@ export default function ShareScreen() {
     setBusy('share');
     try {
       const uri = await capture();
-      await Sharing.shareAsync(uri, transparent ? { mimeType: 'image/png', UTI: 'public.png', dialogTitle: 'Compartilhar conquista' } : { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: 'Compartilhar conquista' });
+      await Sharing.shareAsync(uri, transparent ? { mimeType: 'image/png', UTI: 'public.png', dialogTitle: t('shareScreen.dialog') } : { mimeType: 'image/jpeg', UTI: 'public.jpeg', dialogTitle: t('shareScreen.dialog') });
       const unlocked = noteShare();
-      if (unlocked.length) toast({ icon: 'trophy', title: 'Conquista desbloqueada', message: 'Inspiração: você compartilhou sua primeira conquista.' });
+      if (unlocked.length) toast({ icon: 'trophy', title: t('replay.unlocked'), message: t('replay.unlockedMsg') });
     } catch {
-      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível compartilhar' });
+      toast({ icon: 'info', tone: 'neutral', title: t('shareScreen.failed') });
     } finally {
       setBusy(null);
     }
@@ -326,35 +326,35 @@ export default function ShareScreen() {
     try {
       const perm = await requestPermissionsAsync(true);
       if (!perm.granted) {
-        toast({ icon: 'photo', tone: 'neutral', title: 'Sem acesso às fotos', message: 'Permita nos Ajustes para salvar imagens.' });
+        toast({ icon: 'photo', tone: 'neutral', title: t('shareScreen.noPhotos'), message: t('shareScreen.noPhotosMsg') });
         return;
       }
       const uri = await capture();
       await Asset.create(uri);
-      toast({ icon: 'checkCircle', title: 'Salvo na galeria' });
+      toast({ icon: 'checkCircle', title: t('shareScreen.saved') });
       noteShare();
     } catch {
-      toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível salvar' });
+      toast({ icon: 'info', tone: 'neutral', title: t('shareScreen.saveFailed') });
     } finally {
       setBusy(null);
     }
   };
 
   const templates: { id: Template; label: string; icon: 'mountain' | 'route' | 'layers' | 'sticker' }[] = [
-    { id: 'journey', label: 'Jornada', icon: 'mountain' },
+    { id: 'journey', label: t('shareScreen.journey'), icon: 'mountain' },
     ...(hasRoute
       ? [
-          { id: 'route' as const, label: 'Rota', icon: 'route' as const },
-          { id: '3d' as const, label: 'Replay 3D', icon: 'layers' as const },
+          { id: 'route' as const, label: t('shareScreen.route'), icon: 'route' as const },
+          { id: '3d' as const, label: t('activityScreen.replay3d'), icon: 'layers' as const },
         ]
       : []),
-    { id: 'sticker', label: 'Adesivo', icon: 'sticker' },
+    { id: 'sticker', label: t('shareScreen.sticker'), icon: 'sticker' },
   ];
   const bgs: { id: Bg; label: string }[] = [
-    { id: 'night', label: 'Noir' },
-    { id: 'accent', label: 'Volt' },
-    ...(data.landmark ? [{ id: 'landmark' as const, label: 'Cume' }] : []),
-    { id: 'photo', label: photo ? 'Sua foto' : 'Foto…' },
+    { id: 'night', label: t('shareScreen.bgNight') },
+    { id: 'accent', label: t('shareScreen.bgAccent') },
+    ...(data.landmark ? [{ id: 'landmark' as const, label: t('shareScreen.bgLandmark') }] : []),
+    { id: 'photo', label: photo ? t('shareScreen.yourPhoto') : t('shareScreen.photo') },
   ];
 
   return (
@@ -370,17 +370,17 @@ export default function ShareScreen() {
           onFail={() => {
             setBaking(null);
             setNoir(false);
-            toast({ icon: 'info', tone: 'neutral', title: 'Não foi possível aplicar o filtro' });
+            toast({ icon: 'info', tone: 'neutral', title: t('shareScreen.filterFailed') });
           }}
         />
       ) : null}
       <View style={{ paddingTop: space.l, paddingHorizontal: space.l, flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1 }}>
-          <Kicker>Compartilhar</Kicker>
+          <Kicker>{t('common.share')}</Kicker>
         </View>
         <PressableScale
           onPress={() => router.back()}
-          accessibilityLabel="Fechar"
+          accessibilityLabel={t('common.close')}
           scaleTo={0.9}
           style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}
         >
@@ -415,15 +415,15 @@ export default function ShareScreen() {
 
       <View style={{ gap: space.m, paddingBottom: Math.max(insets.bottom, space.l) }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
-          {templates.map((t) => (
+          {templates.map((tp) => (
             <Chip
-              key={t.id}
-              label={t.label}
-              icon={t.icon}
-              selected={template === t.id}
+              key={tp.id}
+              label={tp.label}
+              icon={tp.icon}
+              selected={template === tp.id}
               onPress={() => {
-                if (t.id === '3d' && template !== '3d') setMapReady(false);
-                setTemplate(t.id);
+                if (tp.id === '3d' && template !== '3d') setMapReady(false);
+                setTemplate(tp.id);
               }}
             />
           ))}
@@ -431,7 +431,7 @@ export default function ShareScreen() {
           {(Object.keys(RATIO) as Format[]).map((f) => (
             <Chip
               key={f}
-              label={FORMAT_LABEL[f]}
+              label={tDyn(`shareScreen.${f}`)}
               selected={format === f}
               onPress={() => {
                 if (template === '3d' && f !== format) setMapReady(false);
@@ -444,8 +444,8 @@ export default function ShareScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
             {(
               [
-                ['satellite', 'Satélite'],
-                ['map', 'Mapa'],
+                ['satellite', t('replay.satellite')],
+                ['map', t('replay.map')],
               ] as const
             ).map(([id, label]) => (
               <Chip
@@ -469,7 +469,7 @@ export default function ShareScreen() {
           </ScrollView>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.s }}>
-            <Chip label={photo ? 'Trocar foto de prévia' : 'Prévia com sua foto'} icon="photo" onPress={pickPhoto} />
+            <Chip label={photo ? t('shareScreen.changePreview') : t('shareScreen.previewPhoto')} icon="photo" onPress={pickPhoto} />
             {noirChip}
           </ScrollView>
         )}
@@ -477,7 +477,7 @@ export default function ShareScreen() {
           <PressableScale
             onPress={save}
             disabled={busy != null || waitingMap || waitingPhoto}
-            accessibilityLabel="Salvar na galeria"
+            accessibilityLabel={t('shareScreen.saveToGallery')}
             style={{ width: 58, height: 58, borderRadius: 29, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: 'rgba(255,255,255,0.06)', alignItems: 'center', justifyContent: 'center', opacity: busy === 'save' ? 0.5 : 1 }}
           >
             <Icon name="download" size={20} color="#FFFFFF" />
@@ -485,13 +485,13 @@ export default function ShareScreen() {
           {template === '3d' && screenRecorder.available && data.activity ? (
             // the 3D template is a flyover: render it as a video in the replay screen
             <Button
-              label="Compartilhar vídeo"
+              label={t('replay.shareVideo')}
               arrow
               style={{ flex: 1 }}
               onPress={() => router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, export: '1', look } })}
             />
           ) : (
-            <Button label={waitingMap ? 'Carregando mapa…' : 'Compartilhar'} arrow style={{ flex: 1 }} loading={busy === 'share' || waitingPhoto} disabled={waitingMap || waitingPhoto} onPress={share} />
+            <Button label={waitingMap ? t('shareScreen.loadingMap') : t('common.share')} arrow style={{ flex: 1 }} loading={busy === 'share' || waitingPhoto} disabled={waitingMap || waitingPhoto} onPress={share} />
           )}
         </View>
       </View>

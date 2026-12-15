@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon, PressableScale, Txt } from '@/components/ui';
 import { useProfile } from '@/store/profile';
 import { useColors } from '@/theme';
+import { t } from '@/i18n';
 
 /** The user's profile photo, or their initial on a neutral disc. Tap to edit when `onPress` is given. */
 export function Avatar({ size = 56, onPress, editable }: { size?: number; onPress?: () => void; editable?: boolean }) {
@@ -29,7 +30,7 @@ export function Avatar({ size = 56, onPress, editable }: { size?: number; onPres
   if (!onPress) return disc;
   const badge = Math.max(18, size * 0.34);
   return (
-    <PressableScale onPress={onPress} haptic="light" accessibilityLabel={uri ? 'Alterar foto de perfil' : 'Adicionar foto de perfil'}>
+    <PressableScale onPress={onPress} haptic="light" accessibilityLabel={uri ? t('misc.avatarChange') : t('misc.avatarAdd')}>
       {disc}
       {editable ? (
         <View style={{ position: 'absolute', right: -2, bottom: -2, width: badge, height: badge, borderRadius: badge / 2, backgroundColor: c.accent, borderWidth: 2, borderColor: c.groupedBackground, alignItems: 'center', justifyContent: 'center' }}>

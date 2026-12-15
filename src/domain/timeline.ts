@@ -1,3 +1,5 @@
+import { tDyn } from '@/i18n';
+
 import { haversine } from './geo';
 import type { Activity } from './types';
 
@@ -59,13 +61,13 @@ function movingAt(t: number, pauses: Interval[]) {
 }
 
 export const EFFORTS = [
-  { m: 400, label: '400 m' },
-  { m: 1000, label: '1 km' },
-  { m: 1609.344, label: '1 milha' },
-  { m: 5000, label: '5 km' },
-  { m: 10000, label: '10 km' },
-  { m: 21097.5, label: 'Meia maratona' },
-  { m: 42195, label: 'Maratona' },
+  { m: 400, label: () => '400 m' },
+  { m: 1000, label: () => '1 km' },
+  { m: 1609.344, label: () => tDyn('records.mile') },
+  { m: 5000, label: () => '5 km' },
+  { m: 10000, label: () => '10 km' },
+  { m: 21097.5, label: () => tDyn('records.half') },
+  { m: 42195, label: () => tDyn('records.full') },
 ] as const;
 
 /** Fastest stretch of each standard distance inside the activity (seconds, moving time). */
@@ -90,7 +92,7 @@ export function bestEfforts(a: Activity): { m: number; label: string; sec: numbe
       const t0 = segD > 0 ? mv[j][0] + ((mv[j + 1][0] - mv[j][0]) * over) / segD : mv[j][0];
       best = Math.min(best, (mv[i][0] - t0) / 1000);
     }
-    if (Number.isFinite(best) && best > 0) out.push({ m: e.m, label: e.label, sec: best });
+    if (Number.isFinite(best) && best > 0) out.push({ m: e.m, label: e.label(), sec: best });
   }
   return out;
 }

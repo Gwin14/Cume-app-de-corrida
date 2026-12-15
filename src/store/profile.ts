@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Units } from '@/domain/format';
+import { deviceUnits, t, type LangPref } from '@/i18n';
 
 import { kvStorage } from './storage';
 
@@ -11,7 +12,7 @@ export type Scale = 'light' | 'standard' | 'epic';
 export type PreferredActivity = 'run' | 'walk' | 'both';
 
 export const SCALE_M_PER_KM: Record<Scale, number> = { light: 20, standard: 10, epic: 5 };
-export const SCALE_LABEL: Record<Scale, string> = { light: 'Leve', standard: 'Padrão', epic: 'Épica' };
+export const scaleLabel = (s: Scale) => t(`profile.scale.${s}`);
 
 export interface Profile {
   onboarded: boolean;
@@ -26,6 +27,8 @@ export interface Profile {
   dailyGoal: { kind: 'distance' | 'time'; value: number };
   scale: Scale;
   units: Units;
+  /** 'system' follows the device language */
+  language: LangPref;
   voice: { enabled: boolean; everyMeters: number; landmarks: boolean };
   haptics: boolean;
   appearance: 'system' | 'light' | 'dark';
@@ -50,7 +53,9 @@ const defaults: Profile = {
   daysPerWeek: 3,
   dailyGoal: { kind: 'distance', value: 2000 },
   scale: 'standard',
-  units: 'metric',
+  // the region decides km/mi on first launch; changeable in settings
+  units: deviceUnits(),
+  language: 'system',
   voice: { enabled: true, everyMeters: 1000, landmarks: true },
   haptics: true,
   appearance: 'system',

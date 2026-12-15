@@ -9,9 +9,10 @@ import { Bars } from '@/components/charts/Bars';
 import { ScreenHeader, WEB_TABS } from '@/components/app/ScreenHeader';
 import { AccentTitle, ArrowButton, Button, Card, Divider, DotGrid, Kicker, Photo, Stat, Txt } from '@/components/ui';
 import { PHOTOS } from '@/data/photos';
-import { distanceValue, distLabel, distUnit, duration, meters, num, shortDate } from '@/domain/format';
+import { dayMonth, distanceValue, distLabel, distUnit, duration, meters, num, shortDate } from '@/domain/format';
 import { currentWeekKey, weekKey, weeklyTotals } from '@/domain/stats';
 import type { Activity } from '@/domain/types';
+import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
@@ -39,7 +40,7 @@ export default function ActivitiesScreen() {
     for (const [k, list] of groups) {
       if (k !== lastKey) {
         const m = list.reduce((s, a) => s + a.distanceM, 0);
-        const label = k === current ? 'Esta semana' : `Semana de ${shortDate(new Date(k + 'T12:00:00').getTime())}`;
+        const label = k === current ? t('activities.thisWeek') : t('activities.weekOf', { date: shortDate(new Date(k + 'T12:00:00').getTime()) });
         out.push({ kind: 'header', key: `h${k}`, label, meta: `${distLabel(m, units, 1)} · ${list.length} ${list.length === 1 ? 'atividade' : 'atividades'}` });
         lastKey = k;
       }
@@ -51,32 +52,32 @@ export default function ActivitiesScreen() {
   const header = (
     <View style={{ gap: space.xl, paddingBottom: space.m }}>
       <ScreenHeader
-        kicker="Diário de bordo"
-        title={'Cada passo\n*conta.*'}
-        right={<ArrowButton icon="download" variant="glass" accessibilityLabel="Importar atividades" onPress={() => router.push('/import')} />}
+        kicker={t('activities.logbook')}
+        title={t('activities.title')}
+        right={<ArrowButton icon="download" variant="glass" accessibilityLabel={t('activities.import')} onPress={() => router.push('/import')} />}
       />
       <View style={{ paddingHorizontal: space.l }}>
         <Card style={{ gap: space.l }} onPress={() => router.push('/stats')}>
           <DotGrid gap={14} opacity={0.08} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Kicker>Esta semana</Kicker>
+            <Kicker>{t('activities.thisWeek')}</Kicker>
             <Txt variant="label" tone="tertiary">
-              Estatísticas ↗
+              {t('activities.stats')}
             </Txt>
           </View>
           <Stat value={num(distanceValue(thisWeek.m, units), 1)} unit={distUnit(units)} size="XL" />
           <View style={{ flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.separator, paddingTop: space.m }}>
             <View style={{ flex: 1 }}>
-              <Stat label="Tempo" value={thisWeek.sec ? duration(thisWeek.sec) : '0:00'} size="S" />
+              <Stat label={t('activities.time')} value={thisWeek.sec ? duration(thisWeek.sec) : '0:00'} size="S" />
             </View>
             <View style={{ flex: 1 }}>
-              <Stat label="Subida" value={meters(thisWeek.climb, units)} size="S" />
+              <Stat label={t('activities.climb')} value={meters(thisWeek.climb, units)} size="S" />
             </View>
             <View style={{ flex: 1 }}>
-              <Stat label="Média 8 sem" value={`${num(weeks.reduce((s, w) => s + w.m, 0) / 8000, 1)} km`} size="S" />
+              <Stat label={t('activities.avg8')} value={distLabel(weeks.reduce((s, w) => s + w.m, 0) / 8, units, 1)} size="S" />
             </View>
           </View>
-          <Bars values={weeks.map((w) => w.m / 1000)} labels={weeks.map((w) => `${w.start.getDate()}/${w.start.getMonth() + 1}`)} height={84} />
+          <Bars values={weeks.map((w) => distanceValue(w.m, units))} labels={weeks.map((w) => dayMonth(w.start))} height={84} />
         </Card>
       </View>
     </View>
@@ -88,14 +89,14 @@ export default function ActivitiesScreen() {
         <View style={{ flex: 1, backgroundColor: c.groupedBackground }}>
           <Photo source={PHOTOS.run} style={{ flex: 1 }} fade={1} fadeFrom={0.3} top={0.5}>
             <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: space.l, paddingBottom: insets.bottom + 110, paddingTop: insets.top + WEB_TABS, gap: space.l }}>
-              <Kicker>Diário de bordo</Kicker>
-              <AccentTitle text={'Sua primeira\nsubida começa\n*aqui.*'} variant="hero" />
+              <Kicker>{t('activities.logbook')}</Kicker>
+              <AccentTitle text={t('activities.emptyTitle')} variant="hero" />
               <Txt variant="callout" tone="secondary">
-                Grave uma corrida ou caminhada com o GPS, ou traga seu histórico do Apple Saúde, Health Connect, Strava e Garmin.
+                {t('activities.emptyBody')}
               </Txt>
               <View style={{ gap: space.s }}>
-                <Button label="Iniciar atividade" arrow onPress={() => router.push('/run/setup')} />
-                <Button label="Importar atividades" icon="download" variant="secondary" onPress={() => router.push('/import')} />
+                <Button label={t('activities.start')} arrow onPress={() => router.push('/run/setup')} />
+                <Button label={t('activities.import')} icon="download" variant="secondary" onPress={() => router.push('/import')} />
               </View>
             </View>
           </Photo>
