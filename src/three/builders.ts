@@ -647,11 +647,79 @@ function clockFaces(e: Extra) {
   return group;
 }
 
+/** Gable roof: triangular prism, ridge along z. */
+function roofGeometry(w: number, h: number, d: number) {
+  const x = w / 2;
+  const z = d / 2;
+  const pos: number[] = [];
+  const tri = (a: number[], b: number[], c: number[]) => pos.push(...a, ...b, ...c);
+  const A = [-x, 0, z];
+  const B = [x, 0, z];
+  const C = [0, h, z];
+  const D = [-x, 0, -z];
+  const E = [x, 0, -z];
+  const F = [0, h, -z];
+  tri(A, B, C); // front gable
+  tri(E, D, F); // back gable
+  tri(A, C, F); // left slope
+  tri(A, F, D);
+  tri(B, E, F); // right slope
+  tri(B, F, C);
+  tri(A, D, E); // underside
+  tri(A, E, B);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Concatenate geometries (position only, flat normals). */
+function mergePlain(geos: THREE.BufferGeometry[]) {
+  const pos: number[] = [];
+  for (const g0 of geos) {
+    const g = g0.index ? g0.toNonIndexed() : g0;
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i));
+    if (g !== g0) g.dispose();
+    g0.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.computeVertexNormals();
+  return out;
+}
+
+function primitive(type: 'cyl' | 'cone' | 'box', h: number, r: number, w: number, d: number, seg: number) {
+  let g: THREE.BufferGeometry;
+  if (type === 'cyl') g = new THREE.CylinderGeometry(r, r, h, seg);
+  else if (type === 'cone') g = new THREE.ConeGeometry(r, h, seg);
+  else g = new THREE.BoxGeometry(w, h, d);
+  g.translate(0, h / 2, 0);
+  return g;
+}
+
 function extraMesh(e: Extra, mat: THREE.Material): THREE.Object3D {
   if (e.type === 'clock') return clockFaces(e);
   let g: THREE.BufferGeometry;
   const h = e.h ?? 0.02;
   switch (e.type) {
+    case 'roof':
+      g = roofGeometry(e.w ?? 0.1, h, e.d ?? 0.1);
+      break;
+    case 'ring': {
+      const n = e.n ?? 8;
+      const s = e.w ?? 0.006;
+      const parts: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        const p = primitive(e.of ?? 'cyl', h, s, s * 2, s * 2, e.seg ?? 6);
+        p.rotateY(-a);
+        p.translate(Math.cos(a) * (e.r ?? 0.05), 0, Math.sin(a) * (e.r ?? 0.05));
+        parts.push(p);
+      }
+      g = mergePlain(parts);
+      break;
+    }
     case 'cyl':
       g = new THREE.CylinderGeometry(e.r ?? 0.05, e.r ?? 0.05, h, e.seg ?? 24);
       g.translate(0, h / 2, 0);
@@ -671,6 +739,7 @@ function extraMesh(e: Extra, mat: THREE.Material): THREE.Object3D {
   }
   const m = new THREE.Mesh(g, e.color ? new THREE.MeshStandardMaterial({ color: e.color, roughness: 0.45, metalness: 0.3 }) : mat);
   m.position.set(e.x ?? 0, e.y, e.z ?? 0);
+  if (e.rotY) m.rotation.y = e.rotY;
   return m;
 }
 
@@ -734,6 +803,9 @@ function nextRing() {
   return m;
 }
 
+/** Extras placed once in twin-tower shapes: explicit `shared`, or (legacy) boxes without x. */
+const isShared = (e: Extra) => e.shared || (e.type === 'box' && e.x == null);
+
 function buildLoft(spec: Extract<ShapeSpec, { kind: 'loft' }>, l: Landmark, ctx: Ctx): Built {
   const root = new THREE.Group();
   const model = new THREE.Group();
@@ -766,21 +838,40 @@ function buildLoft(spec: Extract<ShapeSpec, { kind: 'loft' }>, l: Landmark, ctx:
       }
     }
     for (const e of spec.extras ?? []) {
-      if (spec.twin && e.type === 'box' && e.x == null) continue;
+      if (spec.twin && isShared(e)) continue;
       const m = extraMesh(e, matSmooth);
       m.position.x += x;
       model.add(m);
     }
   }
-  if (spec.twin) for (const e of spec.extras ?? []) if (e.type === 'box' && e.x == null) model.add(extraMesh(e, matSmooth));
+  if (spec.twin) for (const e of spec.extras ?? []) if (isShared(e)) model.add(extraMesh(e, matSmooth));
   if (spec.tilt) model.rotation.z = -spec.tilt;
 
+  // footprint from the real model bounds (naves, ramparts and wide bases included),
+  // so the plinth and the camera framing never crop anything
+  const box = new THREE.Box3().setFromObject(model);
+  const cx = (box.min.x + box.max.x) / 2;
+  const cz = (box.min.z + box.max.z) / 2;
+  let reach = 0;
+  const v = new THREE.Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    const p = g?.getAttribute('position');
+    if (!p) return;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+      reach = Math.max(reach, Math.hypot(v.x - cx, v.z - cz));
+    }
+  });
   const foot = Math.max(...spec.parts.map((p) => radiusAt([p], p.profile[0][0]))) + (spec.twin ?? 0);
-  const pr = Math.min(0.62, Math.max(0.3, foot * 2.4));
-  root.add(plinth(pr, '#D3CEC5', '#A7A196'));
+  const pr = Math.max(Math.min(0.62, Math.max(0.3, foot * 2.4)), reach * 1.08);
+  const base = plinth(pr, '#D3CEC5', '#A7A196');
+  base.position.set(cx, 0, cz);
+  root.add(base);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(pr * 3, pr * 3), shadowMat());
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.036;
+  shadow.position.set(cx, -0.036, cz);
   root.add(shadow);
 
   // model top (extras like antennas count)
@@ -807,7 +898,15 @@ function buildLoft(spec: Extract<ShapeSpec, { kind: 'loft' }>, l: Landmark, ctx:
 
   return {
     root,
-    frame: { w: Math.max(pr * 2, 0.5), h: top + 0.05, target: new THREE.Vector3(0, top * 0.47, 0), elev: 0.16, az: 0.55 },
+    frame: {
+      w: Math.max(pr * 2.06, 0.5),
+      // wide, low models (pyramids) are seen from above: the near plinth edge needs room too
+      // + the crown's own width (it sits closer to the camera) and any lean
+      h: top + 0.05 + Math.max(0, pr - top) * 0.5 + radiusAt(spec.parts, top * 0.95) * 0.8 + (spec.tilt ?? 0),
+      target: new THREE.Vector3(cx, top * 0.47, cz),
+      elev: pr > top * 0.9 ? 0.3 : 0.16,
+      az: 0.55,
+    },
     setProgress(p) {
       const y = p * top;
       ctx.u.uProg.value = p <= 0 ? 0 : y;

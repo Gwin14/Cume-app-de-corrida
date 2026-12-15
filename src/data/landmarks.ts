@@ -1,7 +1,133 @@
-import type { Landmark } from '@/domain/types';
+import type { Extra, Landmark } from '@/domain/types';
 import { t } from '@/i18n';
 
 const PI = Math.PI;
+
+/* ---------- shape helpers (procedural detail for the 3D dioramas) ---------- */
+
+/** Linear interpolation over a [y, r] profile. */
+function profileR(profile: [number, number][], y: number) {
+  for (let k = 0; k < profile.length - 1; k++) {
+    const [ya, ra] = profile[k];
+    const [yb, rb] = profile[k + 1];
+    if (y >= ya && y <= yb) return yb - ya < 1e-6 ? rb : ra + ((rb - ra) * (y - ya)) / (yb - ya);
+  }
+  return profile[profile.length - 1][1];
+}
+
+/** Masonry courses: a straight taper broken into n steps with a small ledge each. */
+function courses(r0: number, top: number, rTop: number, n: number, ledge: number): [number, number][] {
+  const out: [number, number][] = [];
+  const rAt = (y: number) => r0 + ((rTop - r0) * y) / top;
+  for (let i = 0; i < n; i++) {
+    const ya = (i / n) * top;
+    const yb = ((i + 1) / n) * top;
+    out.push([ya, rAt(ya)], [yb, rAt(yb) + ledge]);
+  }
+  out.push([top, rTop]);
+  return out;
+}
+
+/** Cologne: nave, aisles, transept, apse and flying-buttress pinnacles behind the west towers. */
+function cologneBody(): Extra[] {
+  const e: Extra[] = [
+    // centre bay of the west front + its gable
+    { type: 'box', y: 0, h: 0.3, w: 0.12, d: 0.12, x: 0, shared: true },
+    { type: 'roof', y: 0.3, h: 0.08, w: 0.12, d: 0.12, shared: true },
+    // nave and aisles
+    { type: 'box', y: 0, h: 0.3, w: 0.2, d: 0.62, x: 0, z: -0.4, shared: true },
+    { type: 'roof', y: 0.3, h: 0.1, w: 0.2, d: 0.62, z: -0.4, shared: true },
+    { type: 'box', y: 0, h: 0.17, w: 0.4, d: 0.5, x: 0, z: -0.36, shared: true },
+    // transept
+    { type: 'box', y: 0, h: 0.3, w: 0.56, d: 0.14, x: 0, z: -0.52, shared: true },
+    { type: 'roof', y: 0.3, h: 0.1, w: 0.14, d: 0.56, z: -0.52, rotY: PI / 2, shared: true },
+    // choir apse
+    { type: 'cyl', y: 0, h: 0.3, r: 0.1, z: -0.72, seg: 8, shared: true },
+    { type: 'cone', y: 0.3, h: 0.1, r: 0.104, z: -0.72, seg: 8, shared: true },
+    // crossing ridge turret
+    { type: 'cone', y: 0.38, h: 0.15, r: 0.018, z: -0.52, seg: 6, shared: true },
+  ];
+  // pinnacles of the flying buttresses, both sides of nave and choir
+  for (let z = -0.14; z >= -0.7; z -= 0.07) {
+    if (Math.abs(z + 0.52) < 0.06) continue;
+    for (const x of [-0.205, 0.205]) e.push({ type: 'cone', y: 0.17, h: 0.13, r: 0.009, x, z, seg: 4, shared: true });
+  }
+  for (const x of [-0.28, 0.28]) for (const z of [-0.45, -0.59]) e.push({ type: 'cone', y: 0.3, h: 0.08, r: 0.01, x, z, seg: 4, shared: true });
+  return e;
+}
+
+/** Mont-Saint-Michel: ramparts, a village climbing the rock in a spiral, and the abbey on top. */
+const MSM_ROCK: [number, number][] = [[0, 0.3], [0.12, 0.27], [0.25, 0.2], [0.38, 0.13], [0.47, 0.085]];
+function montSaintMichelDetail(): Extra[] {
+  const e: Extra[] = [
+    // ramparts and their round towers
+    { type: 'ring', y: 0, h: 0.06, r: 0.315, n: 26, w: 0.04, of: 'box' },
+    { type: 'ring', y: 0, h: 0.085, r: 0.318, n: 7, w: 0.026, of: 'cyl', seg: 8, rotY: 0.2 },
+    { type: 'ring', y: 0.085, h: 0.04, r: 0.318, n: 7, w: 0.029, of: 'cone', seg: 8, rotY: 0.2 },
+    // abbey: the Merveille on the north face, lodgings, then the church on the summit
+    { type: 'box', y: 0.26, h: 0.24, w: 0.17, d: 0.06, x: 0.02, z: -0.09 },
+    { type: 'roof', y: 0.5, h: 0.035, w: 0.06, d: 0.17, x: 0.02, z: -0.09, rotY: PI / 2 },
+    { type: 'box', y: 0.34, h: 0.14, w: 0.07, d: 0.1, x: 0.1, z: 0.03 },
+    { type: 'roof', y: 0.48, h: 0.035, w: 0.07, d: 0.1, x: 0.1, z: 0.03 },
+    { type: 'box', y: 0.44, h: 0.1, w: 0.22, d: 0.065, x: -0.02 },
+    { type: 'roof', y: 0.54, h: 0.045, w: 0.065, d: 0.22, x: -0.02, rotY: PI / 2 },
+    { type: 'box', y: 0.44, h: 0.1, w: 0.06, d: 0.14 },
+    { type: 'roof', y: 0.54, h: 0.04, w: 0.06, d: 0.14 },
+    // spire with crockets, and the gilded archangel
+    { type: 'cone', y: 0.7, h: 0.27, r: 0.019, seg: 8 },
+    { type: 'ring', y: 0.7, h: 0.05, r: 0.022, n: 4, w: 0.005, of: 'cone', seg: 4, rotY: PI / 4 },
+    { type: 'cyl', y: 0.965, h: 0.012, r: 0.004, seg: 6, color: '#C9A24A' },
+    { type: 'cone', y: 0.975, h: 0.025, r: 0.006, seg: 6, color: '#C9A24A' },
+  ];
+  // houses spiralling up the south flank (Grande Rue)
+  for (let i = 0; i < 20; i++) {
+    const th = 0.15 + i * 0.16;
+    const y = 0.03 + i * 0.0155;
+    const r = profileR(MSM_ROCK, y + 0.02) * 0.93;
+    const x = Math.cos(th) * r;
+    const z = Math.sin(th) * r;
+    const h = 0.03 + (i % 3) * 0.008;
+    e.push({ type: 'box', y, h, w: 0.04, d: 0.04, x, z, rotY: PI / 2 - th });
+    e.push({ type: 'roof', y: y + h, h: 0.02, w: 0.042, d: 0.042, x, z, rotY: -th });
+  }
+  return e;
+}
+
+/** Giza: the three Queens' pyramids and the mortuary temple on the east side. */
+function gizaSatellites(): Extra[] {
+  const e: Extra[] = [{ type: 'box', y: 0, h: 0.05, w: 0.14, d: 0.3, x: 0.86 }];
+  for (const z of [-0.34, 0, 0.34]) e.push({ type: 'cone', y: 0, h: 0.15, r: 0.13, x: 1.12, z, seg: 4, rotY: PI / 4 });
+  return e;
+}
+
+/** Teotihuacan: the great west staircase climbing every terrace, and the temple platform on top. */
+const SOL_PROFILE: [number, number][] = [
+  [0, 1.25], [0.24, 1.02], [0.24, 0.92], [0.46, 0.74], [0.46, 0.66], [0.66, 0.5], [0.66, 0.44], [0.86, 0.3], [0.86, 0.26], [1, 0.2],
+];
+function solStairs(): Extra[] {
+  const e: Extra[] = [];
+  const n = 44;
+  for (let k = 0; k < n; k++) {
+    const y = k / n;
+    // half-width of a square loft with circumradius r, rotated 45°
+    const hw = profileR(SOL_PROFILE, y + 0.5 / n) * Math.SQRT1_2;
+    e.push({ type: 'box', y, h: 1 / n, w: 0.2, d: 0.08, z: hw + 0.01 });
+  }
+  // balustrades
+  e.push({ type: 'box', y: 1, h: 0.05, w: 0.2, d: 0.2 });
+  e.push({ type: 'roof', y: 1.05, h: 0.035, w: 0.22, d: 0.2 });
+  // the Adosada platform in front
+  e.push({ type: 'box', y: 0, h: 0.12, w: 0.9, d: 0.22, z: 1.02 });
+  return e;
+}
+
+/** Pisa: six open loggias of columns and the belfry arcade. */
+function pisaArcades(): Extra[] {
+  const e: Extra[] = [{ type: 'ring', y: 0, h: 0.1, r: 0.164, n: 15, w: 0.009, seg: 6 }];
+  for (let i = 0; i < 6; i++) e.push({ type: 'ring', y: 0.112 + i * 0.12, h: 0.108, r: 0.168, n: 26, w: 0.0055, seg: 5 });
+  e.push({ type: 'ring', y: 0.86, h: 0.135, r: 0.12, n: 16, w: 0.006, seg: 5 });
+  return e;
+}
 
 /**
  * Real landmarks. Heights in meters; crossings in meters of distance.
@@ -624,7 +750,8 @@ export const LANDMARKS: Landmark[] = [
       kind: 'loft',
       color: '#D8B577',
       rough: 0.95,
-      parts: [{ profile: [[0, 1.02], [0.985, 0.03], [1, 0.0]], sides: 4, rot: PI / 4 }],
+      parts: [{ profile: courses(1.02, 0.985, 0.03, 26, 0.012), sides: 4, rot: PI / 4 }],
+      extras: gizaSatellites(),
     },
   },
   {
@@ -665,6 +792,7 @@ export const LANDMARKS: Landmark[] = [
         { type: 'cyl', y: 0.7, h: 0.012, r: 0.172, seg: 18 },
         { type: 'cyl', y: 0.82, h: 0.012, r: 0.172, seg: 18 },
         { type: 'cyl', y: 0.995, h: 0.015, r: 0.12, seg: 18 },
+        ...pisaArcades(),
       ],
     },
   },
@@ -782,13 +910,23 @@ export const LANDMARKS: Landmark[] = [
       kind: 'loft',
       color: '#7D776C',
       rough: 0.92,
-      twin: 0.075,
+      twin: 0.1,
       parts: [
-        { profile: [[0, 0.07], [0.42, 0.066], [0.42, 0.058], [0.62, 0.052], [0.62, 0.042], [0.66, 0.04], [0.95, 0.008], [1, 0.002]], sides: 8 },
+        { profile: [[0, 0.088], [0.36, 0.083]], sides: 4, rot: PI / 4 },
+        { profile: [[0.36, 0.075], [0.6, 0.068]], sides: 4, rot: PI / 4 },
+        { profile: [[0.6, 0.052], [0.68, 0.049]], sides: 8, rot: PI / 8 },
+        { profile: [[0.68, 0.047], [0.96, 0.006], [1, 0.002]], sides: 8, rot: PI / 8 },
       ],
       extras: [
-        { type: 'box', y: 0, h: 0.28, w: 0.16, d: 0.52, z: -0.3 },
-        { type: 'cone', y: 0.28, h: 0.1, r: 0.012, z: -0.3, seg: 6 },
+        // stage pinnacles at the tower corners, then crockets climbing the openwork spires
+        { type: 'ring', y: 0.36, h: 0.08, r: 0.08, n: 4, w: 0.01, of: 'cone', seg: 4, rotY: PI / 4 },
+        { type: 'ring', y: 0.6, h: 0.1, r: 0.062, n: 4, w: 0.009, of: 'cone', seg: 4, rotY: PI / 4 },
+        { type: 'ring', y: 0.68, h: 0.04, r: 0.05, n: 8, w: 0.005, of: 'cone', seg: 4, rotY: PI / 8 },
+        { type: 'ring', y: 0.76, h: 0.022, r: 0.037, n: 8, w: 0.004, of: 'cone', seg: 4, rotY: PI / 8 },
+        { type: 'ring', y: 0.84, h: 0.02, r: 0.026, n: 8, w: 0.0035, of: 'cone', seg: 4, rotY: PI / 8 },
+        { type: 'ring', y: 0.91, h: 0.018, r: 0.016, n: 8, w: 0.003, of: 'cone', seg: 4, rotY: PI / 8 },
+        { type: 'cyl', y: 0.98, h: 0.03, r: 0.004, seg: 6 },
+        ...cologneBody(),
       ],
     },
   },
@@ -817,14 +955,12 @@ export const LANDMARKS: Landmark[] = [
       color: '#9E978A',
       rough: 0.92,
       parts: [
-        { profile: [[0, 0.3], [0.2, 0.24], [0.38, 0.14], [0.47, 0.08]], lobes: 5, lobeAmp: 0.12 },
-        { profile: [[0.47, 0.075], [0.56, 0.068]], sides: 4, rot: PI / 4, aspect: 1.7 },
-        { profile: [[0.56, 0.026], [0.68, 0.022]], sides: 4, rot: PI / 4 },
+        { profile: MSM_ROCK, lobes: 5, lobeAmp: 0.12 },
+        // church crossing tower and octagonal lantern under the spire
+        { profile: [[0.54, 0.032], [0.64, 0.03]], sides: 4, rot: PI / 4 },
+        { profile: [[0.64, 0.024], [0.7, 0.022]], sides: 8, rot: PI / 8 },
       ],
-      extras: [
-        { type: 'cone', y: 0.68, h: 0.3, r: 0.017, seg: 8 },
-        { type: 'cone', y: 0.97, h: 0.03, r: 0.006, seg: 6, color: '#C9A24A' },
-      ],
+      extras: montSaintMichelDetail(),
     },
   },
   {
@@ -851,15 +987,8 @@ export const LANDMARKS: Landmark[] = [
       kind: 'loft',
       color: '#A98E70',
       rough: 0.95,
-      parts: [
-        {
-          profile: [
-            [0, 1.25], [0.24, 1.02], [0.24, 0.92], [0.46, 0.74], [0.46, 0.66], [0.66, 0.5], [0.66, 0.44], [0.86, 0.3], [0.86, 0.26], [1, 0.2],
-          ],
-          sides: 4,
-          rot: PI / 4,
-        },
-      ],
+      parts: [{ profile: SOL_PROFILE, sides: 4, rot: PI / 4 }],
+      extras: solStairs(),
     },
   },
   /* ============================ ARRANHA-CÉUS E TORRES ============================ */
