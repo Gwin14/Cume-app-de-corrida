@@ -4,6 +4,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } 
 
 import { Icon, ProgressBar, Txt, type IconName } from '@/components/ui';
 import { num } from '@/domain/format';
+import { questTitle } from '@/domain/gamification';
+import { useProfile } from '@/store/profile';
 import type { QuestItem } from '@/store/game';
 import { radius, space, useColors } from '@/theme';
 
@@ -64,6 +66,7 @@ const KIND_ICON: Record<string, IconName> = {
 /** Daily challenges: icon tile · title + mono progress · round action. */
 export function QuestList({ items }: { items: QuestItem[] }) {
   const c = useColors();
+  const units = useProfile((s) => s.units);
   return (
     <View style={{ gap: space.s }}>
       {items.map((q) => (
@@ -84,7 +87,8 @@ export function QuestList({ items }: { items: QuestItem[] }) {
           </View>
           <View style={{ flex: 1, gap: 6 }}>
             <Txt variant="subhead" weight="600" numberOfLines={2}>
-              {q.title}
+              {/* built from kind + target in the current language; q.title is legacy and empty on new quests */}
+              {questTitle(q, units)}
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
               <ProgressBar value={q.target ? q.progress / q.target : q.done ? 1 : 0} height={4} style={{ flex: 1 }} />
