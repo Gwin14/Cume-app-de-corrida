@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Alert, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -11,19 +10,17 @@ import Animated, { FadeIn, FadeInDown, FadeOut, useReducedMotion, withSpring, wi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ReplayMap, type MapLook } from '@/components/activity/Map3D';
-import { TYPE_LABEL } from '@/components/activity/meta';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
-import { Button, Icon, PressableScale, Txt } from '@/components/ui';
+import { Button, Icon, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
-import { noteShare } from '@/domain/engine';
-import { dist, distLabel, distUnit, duration, meters, pace, paceUnit, shortDate } from '@/domain/format';
+import { dist, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
 import { t } from '@/i18n';
 import { buildTrack, metersAtTime } from '@/domain/replay';
-import { screenRecorder, type RecordRegion } from '@/services/screenRecorder';
+import { cancelReplayVideo, readyVideo, shareReplayVideo, replayVideoAvailable, startReplayVideo, videoHeadline, videoKey, watchReplayVideo } from '@/services/replayVideo';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
-import { toast } from '@/store/ui';
+import { useReplayVideos } from '@/store/replayVideos';
 import { easeOut, space, useColors } from '@/theme';
 import { displayTitle } from '@/services/health';
 
@@ -32,23 +29,17 @@ const LOOKS: { id: MapLook; label: () => string }[] = [
   { id: 'satellite', label: () => t('replay.satellite') },
   { id: 'map', label: () => t('replay.map') },
 ];
-/** space under the video frame for the "recording" line (never recorded) */
-const REC_BAR = 56;
 const PHOTO_MS = 2800;
 
 /**
- * off → normal replay. arming → layout switched to a 9:16 frame, waiting for
- * ReplayKit to start. recording → the flyover plays inside the frame.
- * finishing → writing the MP4.
+ * Relive-style flyover on a real 3D map while the stats tick. The shareable
+ * video is rendered offline in the background (services/replayVideo), so the
+ * user can leave this screen while it is made.
  */
-type Rec = 'off' | 'arming' | 'recording' | 'finishing';
-
-/** Relive-style flyover on a real 3D map while the stats tick; exports as video. */
 export default function Replay() {
-  const params = useLocalSearchParams<{ id: string; export?: string; look?: MapLook }>();
+  const params = useLocalSearchParams<{ id: string; video?: string; look?: MapLook }>();
   const c = useColors();
   const insets = useSafeAreaInsets();
-  const { width: W, height: H } = useWindowDimensions();
   const reduce = useReducedMotion();
   const units = useProfile((s) => s.units);
   const a = useActivities((s) => s.items.find((x) => x.id === params.id));
@@ -76,94 +67,34 @@ export default function Replay() {
   const [playId, setPlayId] = useState(0);
   const [m, setM] = useState(0);
   const [done, setDone] = useState(false);
-  const [rec, setRec] = useState<Rec>(() => (params.export === '1' && screenRecorder.available ? 'arming' : 'off'));
-  const [region, setRegion] = useState<RecordRegion | null>(null);
-  const frameRef = useRef<ComponentRef<typeof View>>(null);
-  const recRef = useRef(rec);
+
+  // the video: rendered in the background, opened here when it is ready
+  const job = useReplayVideos((s) => (a ? s.jobs[a.id] : undefined));
+  const key = a ? videoKey(a, look, units) : '';
+  const current = job?.key === key ? job : undefined;
+  const rendering = current?.status === 'rendering';
+  const readyUri = current?.status === 'ready' ? readyVideo(a, look) : undefined;
+  /** the user asked to see the video: it opens as soon as it is ready */
+  const [wantVideo, setWantVideo] = useState(params.video === '1');
+  const preview = wantVideo ? readyUri : undefined;
+
+  useEffect(() => (a ? watchReplayVideo(a.id) : undefined), [a]);
+  // opened from the share sheet / home card with nothing made yet: start it
   useEffect(() => {
-    recRef.current = rec;
-  }, [rec]);
-  const exporting = rec !== 'off';
-  /** the finished MP4, watched (and re-watched) before it is shared */
-  const [preview, setPreview] = useState<string | null>(null);
+    if (params.video === '1' && a && !job) startReplayVideo(a.id, look);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, []);
+
+  const makeVideo = useCallback(() => {
+    if (!a) return;
+    setWantVideo(true);
+    if (!readyUri) startReplayVideo(a.id, look);
+  }, [a, look, readyUri]);
 
   const replay = useCallback(() => {
     setDone(false);
     setPlayId((n) => n + 1);
   }, []);
-
-  const startExport = useCallback(() => {
-    setRegion(null);
-    setDone(false);
-    setRec('arming');
-  }, [setRegion, setDone, setRec]);
-
-  const cancelExport = useCallback(() => {
-    setRec('off');
-    setDone(true);
-    screenRecorder.cancel().catch(() => {});
-  }, []);
-
-  // the frame is laid out: start ReplayKit, give the tiles a moment, then fly
-  useEffect(() => {
-    if (rec !== 'arming' || !region) return;
-    let alive = true;
-    screenRecorder
-      .start({ ...region, outputWidth: 1080 })
-      .then(() => {
-        setTimeout(() => {
-          if (!alive || recRef.current !== 'arming') return;
-          setRec('recording');
-          setDone(false);
-          setPlayId((n) => n + 1);
-        }, 900);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setRec('off');
-        setDone(true);
-        toast({ icon: 'info', tone: 'neutral', title: t('replay.notStarted'), message: t('replay.notStartedMsg') });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [rec, region]);
-
-  // leaving mid-recording must not leave ReplayKit running
-  useEffect(
-    () => () => {
-      if (recRef.current !== 'off') screenRecorder.cancel().catch(() => {});
-    },
-    [],
-  );
-
-  const finishExport = useCallback(async () => {
-    setRec('finishing');
-    try {
-      const uri = await screenRecorder.stop();
-      setRec('off');
-      setPreview(uri);
-    } catch {
-      setRec('off');
-      toast({ icon: 'info', tone: 'neutral', title: t('replay.videoFailed') });
-    }
-  }, [setRec, setPreview]);
-
-  const sharePreview = useCallback(async (uri: string) => {
-    try {
-      await Sharing.shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4', dialogTitle: t('replay.shareTitle') });
-      const unlocked = noteShare();
-      if (unlocked.length) toast({ icon: 'trophy', title: t('replay.unlocked'), message: t('replay.unlockedMsg') });
-    } catch {
-      toast({ icon: 'info', tone: 'neutral', title: t('replay.shareFailed') });
-    }
-  }, []);
-
-  const onDone = useCallback(() => {
-    setDone(true);
-    // hold the final overview on screen for a beat before cutting
-    if (rec === 'recording') setTimeout(() => recRef.current === 'recording' && finishExport(), 1600);
-  }, [rec, finishExport]);
 
   if (!a || track.points.length < 2) {
     return (
@@ -183,18 +114,8 @@ export default function Replay() {
   const tNow = p ? p.t / 1000 : 0;
   const altNow = p?.alt;
 
-  // 9:16 video frame, as big as fits above the recording line
-  const availH = H - REC_BAR - insets.bottom;
-  const fh = Math.min(W * (16 / 9), availH);
-  const fw = fh * (9 / 16);
-  const frameTop = Math.max(0, (availH - fh) / 2);
-  const frameStyle = exporting
-    ? { position: 'absolute' as const, top: frameTop, left: (W - fw) / 2, width: fw, height: fh, overflow: 'hidden' as const }
-    : { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
-
-  const autoHeadline = l && a.credit > 0 ? t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name }) : distLabel(a.distanceM, units);
-  const headline = a.videoTitle?.trim() || autoHeadline;
-  // the title is burned into the frames: changing it after recording means recording again
+  const { headline, auto: autoHeadline } = videoHeadline(a, units);
+  // the title is burned into the frames: changing it means rendering again
   const editTitle = (then?: () => void) =>
     Alert.prompt(
       t('replay.videoTitle'),
@@ -217,221 +138,167 @@ export default function Replay() {
       'plain-text',
       headline,
     );
-  const canEditTitle = Platform.OS === 'ios' && screenRecorder.available;
-  const kicker = `${TYPE_LABEL[a.type].toUpperCase()} · ${shortDate(a.startedAt).toUpperCase()}`;
-  const shown = done ? { mNow: a.distanceM, tNow: a.durationSec } : { mNow, tNow };
+  const canEditTitle = Platform.OS === 'ios' && replayVideoAvailable;
 
   return (
-    <View style={{ flex: 1, backgroundColor: exporting ? '#000000' : c.night }}>
-      <StatusBar style="light" hidden={exporting} />
+    <View style={{ flex: 1, backgroundColor: c.night }}>
+      <StatusBar style="light" />
 
-      {/* the map stays mounted in this frame in both modes */}
-      <View
-        ref={frameRef}
-        collapsable={false}
-        style={frameStyle}
-        onLayout={() => {
-          if (rec !== 'arming') return;
-          frameRef.current?.measureInWindow((x, y, w, h) => setRegion({ x, y, width: w, height: h }));
-        }}
-      >
-        <ReplayMap
-          track={track}
-          look={look}
-          playId={playId}
-          duration={D}
-          reduce={reduce}
-          hold={rec === 'arming'}
-          stops={reduce ? undefined : stops}
-          stopMs={PHOTO_MS}
-          onStop={onStop}
-          onProgress={setM}
-          onDone={onDone}
-          legalInset={exporting ? fw * 0.3 : panelH}
-          style={StyleSheet.absoluteFill}
-        />
+      <ReplayMap
+        track={track}
+        look={look}
+        playId={playId}
+        duration={D}
+        reduce={reduce}
+        stops={reduce ? undefined : stops}
+        stopMs={PHOTO_MS}
+        onStop={onStop}
+        onProgress={setM}
+        onDone={() => setDone(true)}
+        legalInset={panelH}
+        style={StyleSheet.absoluteFill}
+      />
 
-        {exporting ? (
-          <>
-            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.75)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: fh * 0.34 }} />
-            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.88)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: fh * 0.34 }} />
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, { padding: fw * 0.075, justifyContent: 'space-between' }]}>
-              <View style={{ gap: fw * 0.04 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: fw * 0.015 }}>
-                    <View style={{ width: fw * 0.05, height: fw * 0.05, borderRadius: fw * 0.025, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-                      <Icon name="mountain" size={fw * 0.028} color={c.onAccent} />
-                    </View>
-                    <Txt weight="900" style={{ color: '#FFFFFF', fontSize: fw * 0.042, letterSpacing: -0.5 }}>
-                      cume
-                    </Txt>
-                  </View>
-                  <Txt mono weight="500" style={{ color: W60, fontSize: fw * 0.026, letterSpacing: 1 }} numberOfLines={1}>
-                    {kicker}
-                  </Txt>
-                </View>
-                <Txt weight="900" style={{ color: '#FFFFFF', fontSize: fw * 0.1, lineHeight: fw * 0.105, letterSpacing: -fw * 0.003 }} numberOfLines={2} adjustsFontSizeToFit>
-                  {headline}
+      {popped && photos[popped.i] ? <PhotoPop key={popped.key} photo={photos[popped.i]} /> : null}
+
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 120 }} />
+      <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 300 }} />
+
+      <View style={{ position: 'absolute', top: insets.top + space.s, left: space.l, right: space.l, gap: space.m }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <PressableScale
+            onPress={() => router.back()}
+            accessibilityLabel={t('common.close')}
+            scaleTo={0.94}
+            style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
+          </PressableScale>
+          <Txt variant="headline" tone="white" numberOfLines={1} style={{ flex: 1, marginHorizontal: space.m }} align="center">
+            {displayTitle(a)}
+          </Txt>
+          <View style={{ width: 36 }} />
+        </View>
+        <View style={{ flexDirection: 'row', alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, padding: 3 }}>
+          {LOOKS.map((o) => {
+            const on = look === o.id;
+            return (
+              <PressableScale
+                key={o.id}
+                onPress={() => setLook(o.id)}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? c.accent : 'transparent' }}
+              >
+                <Txt variant="footnote" weight="600" style={{ color: on ? c.onAccent : '#FFFFFF' }}>
+                  {o.label()}
                 </Txt>
-              </View>
-              <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.18)', paddingTop: fw * 0.035 }}>
-                {(
-                  [
-                    [t('stat.distance'), distLabel(shown.mNow, units, 2)],
-                    [t('stat.time'), duration(shown.tNow)],
-                    [t('stat.pace', { unit: paceUnit(units) }), pace(shown.tNow, shown.mNow, units)],
-                  ] as const
-                ).map(([k, v], j) => (
-                  <View key={k} style={{ flex: 1, gap: fw * 0.01, paddingLeft: j ? fw * 0.03 : 0 }}>
-                    <Txt mono weight="500" style={{ color: W60, fontSize: fw * 0.026, letterSpacing: 1, textTransform: 'uppercase' }} numberOfLines={1}>
-                      {k}
-                    </Txt>
-                    <Txt mono weight="700" style={{ color: '#FFFFFF', fontSize: fw * 0.05, letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>
-                      {v}
-                    </Txt>
-                  </View>
-                ))}
-              </View>
-            </View>
-          </>
-        ) : null}
-
-        {popped && photos[popped.i] ? (
-          <PhotoPop key={popped.key} photo={photos[popped.i]} frameW={exporting ? fw : W} frameH={exporting ? fh : H} />
-        ) : null}
+              </PressableScale>
+            );
+          })}
+        </View>
       </View>
 
-      {exporting ? (
-        // below the frame: never part of the video
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom, height: REC_BAR, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.m }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: rec === 'recording' ? '#FF453A' : W60 }} />
-          <Txt variant="footnote" style={{ color: '#FFFFFF' }}>
-            {rec === 'arming' ? t('replay.arming') : rec === 'recording' ? t('replay.recording') : t('replay.finishing')}
-          </Txt>
-          {rec !== 'finishing' ? (
-            <PressableScale onPress={cancelExport} accessibilityLabel={t('replay.cancelVideo')} scaleTo={0.94} style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
-              <Txt variant="footnote" weight="600" style={{ color: '#FFFFFF' }}>
-                {t('common.cancel')}
-              </Txt>
-            </PressableScale>
-          ) : null}
-        </View>
-      ) : (
-        <>
-          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.7)', 'rgba(0,0,0,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 120 }} />
-          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.85)']} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 300 }} />
-
-          <View style={{ position: 'absolute', top: insets.top + space.s, left: space.l, right: space.l, gap: space.m }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <PressableScale
-                onPress={() => router.back()}
-                accessibilityLabel={t('common.close')}
-                scaleTo={0.94}
-                style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Icon name="close" size={14} color="#FFFFFF" weight="bold" />
-              </PressableScale>
-              <Txt variant="headline" tone="white" numberOfLines={1} style={{ flex: 1, marginHorizontal: space.m }} align="center">
-                {displayTitle(a)}
-              </Txt>
-              <View style={{ width: 36 }} />
-            </View>
-            <View style={{ flexDirection: 'row', alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, padding: 3 }}>
-              {LOOKS.map((o) => {
-                const on = look === o.id;
-                return (
-                  <PressableScale
-                    key={o.id}
-                    onPress={() => setLook(o.id)}
-                    haptic="selection"
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, backgroundColor: on ? c.accent : 'transparent' }}
-                  >
-                    <Txt variant="footnote" weight="600" style={{ color: on ? c.onAccent : '#FFFFFF' }}>
-                      {o.label()}
-                    </Txt>
-                  </PressableScale>
-                );
-              })}
-            </View>
-          </View>
-
-          <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l) + space.s, gap: space.l }}>
-            {done ? (
-              <Animated.View entering={FadeInDown.duration(320).easing(easeOut)} style={{ gap: space.l }}>
-                {l && a.credit > 0 ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.m }}>
-                    <LandmarkArt landmark={l} progress={jp ? Math.min(1, jp.progress / l.total) : 1} height={72} width={84} base="#2A2A2A" />
-                    <View style={{ flex: 1 }}>
-                      <Txt variant="caption" style={{ color: W60 }}>
-                        E NA SUA JORNADA
-                      </Txt>
-                      <Txt variant="title2" tone="white">
-                        {t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name })}
-                      </Txt>
-                    </View>
-                  </View>
-                ) : null}
-                {canEditTitle ? (
-                  <PressableScale onPress={() => editTitle()} accessibilityRole="button" accessibilityLabel={t('replay.editTitleA11y', { title: headline })} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s }}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Txt variant="caption" style={{ color: W60 }}>
-                        {t('replay.videoTitleCaps')}
-                      </Txt>
-                      <Txt variant="headline" tone="white" numberOfLines={1}>
-                        {headline}
-                      </Txt>
-                    </View>
-                    <Icon name="pencil" size={16} color="#FFFFFF" />
-                  </PressableScale>
-                ) : null}
-                {screenRecorder.available ? <Button label={t('replay.shareVideo')} icon="share" onPress={startExport} /> : null}
-                <View style={{ flexDirection: 'row', gap: space.m }}>
-                  <Button label={t('replay.again')} icon="replay" variant="onDark" style={{ flex: 1 }} onPress={replay} />
-                  <Button
-                    label={screenRecorder.available ? t('replay.image') : t('common.share')}
-                    icon={screenRecorder.available ? 'photo' : 'share'}
-                    variant={screenRecorder.available ? 'onDark' : 'primary'}
-                    style={{ flex: 1 }}
-                    onPress={() => router.push({ pathname: '/share', params: { activity: a.id, template: '3d', look } })}
-                  />
+      <View onLayout={(e) => setPanelH(Math.round(e.nativeEvent.layout.height))} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.xl, paddingBottom: Math.max(insets.bottom, space.l) + space.s, gap: space.l }}>
+        {done || rendering ? (
+          <Animated.View entering={FadeInDown.duration(320).easing(easeOut)} style={{ gap: space.l }}>
+            {l && a.credit > 0 && !rendering ? (
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.m }}>
+                <LandmarkArt landmark={l} progress={jp ? Math.min(1, jp.progress / l.total) : 1} height={72} width={84} base="#2A2A2A" />
+                <View style={{ flex: 1 }}>
+                  <Txt variant="caption" style={{ color: W60 }}>
+                    E NA SUA JORNADA
+                  </Txt>
+                  <Txt variant="title2" tone="white">
+                    {t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name })}
+                  </Txt>
                 </View>
-              </Animated.View>
-            ) : (
-              <Animated.View entering={FadeIn.duration(300)} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {[
-                  [distUnit(units), dist(mNow, units, 2)],
-                  ['tempo', duration(tNow)],
-                  [paceUnit(units), pace(tNow, mNow, units)],
-                  ['altitude', altNow != null ? `${Math.round(altNow)} m` : '—'],
-                ].map(([k2, v]) => (
-                  <View key={k2} style={{ alignItems: 'center', gap: 2, flex: 1 }}>
-                    <Txt variant="title2" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
-                      {v}
+              </View>
+            ) : null}
+            {canEditTitle && !rendering ? (
+              <PressableScale onPress={() => editTitle()} accessibilityRole="button" accessibilityLabel={t('replay.editTitleA11y', { title: headline })} scaleTo={0.98} style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Txt variant="caption" style={{ color: W60 }}>
+                    {t('replay.videoTitleCaps')}
+                  </Txt>
+                  <Txt variant="headline" tone="white" numberOfLines={1}>
+                    {headline}
+                  </Txt>
+                </View>
+                <Icon name="pencil" size={16} color="#FFFFFF" />
+              </PressableScale>
+            ) : null}
+            {rendering ? (
+              <View style={{ gap: space.m, padding: space.l, borderRadius: 20, borderCurve: 'continuous', backgroundColor: 'rgba(20,20,20,0.82)' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                  <Txt variant="headline" tone="white" style={{ flex: 1 }}>
+                    {t('replay.generating')}
+                  </Txt>
+                  <Txt mono weight="700" tone="white">
+                    {Math.round((current?.progress ?? 0) * 100)}%
+                  </Txt>
+                </View>
+                <ProgressBar value={current?.progress ?? 0} height={6} duration={300} track="rgba(255,255,255,0.12)" />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
+                  <Txt variant="footnote" style={{ color: W60, flex: 1 }}>
+                    {t('replay.generatingHint')}
+                  </Txt>
+                  <PressableScale onPress={() => (setWantVideo(false), cancelReplayVideo(a.id))} accessibilityLabel={t('replay.cancelVideo')} scaleTo={0.94} style={{ paddingHorizontal: space.m, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' }}>
+                    <Txt variant="footnote" weight="600" style={{ color: '#FFFFFF' }}>
+                      {t('common.cancel')}
                     </Txt>
-                    <Txt variant="caption" style={{ color: W60 }}>
-                      {k2}
-                    </Txt>
-                  </View>
-                ))}
-              </Animated.View>
-            )}
-          </View>
-        </>
-      )}
+                  </PressableScale>
+                </View>
+              </View>
+            ) : replayVideoAvailable ? (
+              <Button label={readyUri ? t('replay.watch') : t('replay.shareVideo')} icon={readyUri ? 'play' : 'share'} onPress={makeVideo} />
+            ) : null}
+            {done ? (
+              <View style={{ flexDirection: 'row', gap: space.m }}>
+                <Button label={t('replay.again')} icon="replay" variant="onDark" style={{ flex: 1 }} onPress={replay} />
+                <Button
+                  label={replayVideoAvailable ? t('replay.image') : t('common.share')}
+                  icon={replayVideoAvailable ? 'photo' : 'share'}
+                  variant={replayVideoAvailable ? 'onDark' : 'primary'}
+                  style={{ flex: 1 }}
+                  onPress={() => router.push({ pathname: '/share', params: { activity: a.id, template: '3d', look } })}
+                />
+              </View>
+            ) : null}
+          </Animated.View>
+        ) : (
+          <Animated.View entering={FadeIn.duration(300)} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            {[
+              [distUnit(units), dist(mNow, units, 2)],
+              ['tempo', duration(tNow)],
+              [paceUnit(units), pace(tNow, mNow, units)],
+              ['altitude', altNow != null ? `${Math.round(altNow)} m` : '—'],
+            ].map(([k2, v]) => (
+              <View key={k2} style={{ alignItems: 'center', gap: 2, flex: 1 }}>
+                <Txt variant="title2" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
+                  {v}
+                </Txt>
+                <Txt variant="caption" style={{ color: W60 }}>
+                  {k2}
+                </Txt>
+              </View>
+            ))}
+          </Animated.View>
+        )}
+      </View>
 
       {preview ? (
         <VideoPreview
           uri={preview}
-          onClose={() => setPreview(null)}
-          onShare={() => sharePreview(preview)}
+          onClose={() => setWantVideo(false)}
+          onShare={() => shareReplayVideo(preview)}
           onEditTitle={
             canEditTitle
               ? () =>
                   editTitle(() => {
-                    setPreview(null);
-                    startExport();
+                    // the title is part of the key: this renders a new video
+                    setTimeout(() => startReplayVideo(a.id, look), 0);
                   })
               : undefined
           }
@@ -441,7 +308,7 @@ export default function Replay() {
   );
 }
 
-/** The recorded MP4 before sharing: watch it, watch it again, retitle (re-records) or share. */
+/** The rendered MP4 before sharing: watch it, watch it again, retitle (renders again) or share. */
 function VideoPreview({ uri, onClose, onShare, onEditTitle }: { uri: string; onClose: () => void; onShare: () => void; onEditTitle?: () => void }) {
   const insets = useSafeAreaInsets();
   const { width: W, height: H } = useWindowDimensions();
@@ -505,7 +372,8 @@ const photoIn = () => {
 };
 
 /** A photo popping over the map while the flyover holds on its spot. */
-function PhotoPop({ photo, frameW, frameH }: { photo: { uri: string; width?: number; height?: number }; frameW: number; frameH: number }) {
+function PhotoPop({ photo }: { photo: { uri: string; width?: number; height?: number } }) {
+  const { width: frameW, height: frameH } = useWindowDimensions();
   const ratio = photo.width && photo.height ? photo.width / photo.height : 3 / 4;
   let w = frameW * 0.78;
   let h = w / ratio;

@@ -25,8 +25,9 @@ import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
+import { APP_ICONS, currentAppIcon } from '@/services/appIcon';
 import { applyNoir } from '@/services/noirFilter';
-import { screenRecorder } from '@/services/screenRecorder';
+import { replayVideoAvailable, startReplayVideo } from '@/services/replayVideo';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
@@ -108,6 +109,8 @@ function ShareCard({
   onMapLoaded?: () => void;
 }) {
   const c = useColors();
+  // the brand mark is the app icon the user picked, not a generic glyph
+  const [appIcon] = useState(() => (APP_ICONS.find((i) => i.id === currentAppIcon()) ?? APP_ICONS[0]).preview);
   const volt = bg === 'accent';
   const fg = volt ? c.onAccent : '#FFFFFF';
   const sub = volt ? 'rgba(10,10,10,0.62)' : 'rgba(255,255,255,0.62)';
@@ -134,9 +137,7 @@ function ShareCard({
   const brand = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: w * 0.015 }}>
-        <View style={{ width: w * 0.05, height: w * 0.05, borderRadius: w * 0.025, backgroundColor: hi, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="mountain" size={w * 0.028} color={volt ? c.accent : c.onAccent} />
-        </View>
+        <Image source={appIcon} style={{ width: w * 0.056, height: w * 0.056, borderRadius: w * 0.0125 }} />
         <Txt weight="900" style={{ color: fg, fontSize: w * 0.042, letterSpacing: -0.5 }}>
           cume
         </Txt>
@@ -170,7 +171,12 @@ function ShareCard({
     return (
       <View style={{ width: w, height: h, alignItems: 'center', justifyContent: 'center', gap: w * 0.04 }}>
         {art ? <LandmarkArt landmark={art} progress={data.progress} height={h * 0.3} width={w * 0.7} base="rgba(255,255,255,0.4)" done={c.accent} /> : null}
-        <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * 0.09, letterSpacing: -2, textAlign: 'center', textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 8 }} numberOfLines={2}>
+        <Txt
+          weight="900"
+          style={{ color: '#FFFFFF', fontSize: w * 0.09, lineHeight: w * 0.108, letterSpacing: -w * 0.002, textAlign: 'center', paddingHorizontal: w * 0.06, textShadowColor: 'rgba(0,0,0,0.4)', textShadowRadius: 8 }}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+        >
           {data.headline}
         </Txt>
         <View style={{ flexDirection: 'row', gap: w * 0.06 }}>
@@ -184,8 +190,8 @@ function ShareCard({
           ))}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Icon name="mountain" size={w * 0.04} color={c.accent} />
-          <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * 0.04 }}>
+          <Image source={appIcon} style={{ width: w * 0.06, height: w * 0.06, borderRadius: w * 0.0134 }} />
+          <Txt weight="900" style={{ color: '#FFFFFF', fontSize: w * 0.04, lineHeight: w * 0.05 }}>
             cume
           </Txt>
         </View>
@@ -482,13 +488,16 @@ export default function ShareScreen() {
           >
             <Icon name="download" size={20} color="#FFFFFF" />
           </PressableScale>
-          {template === '3d' && screenRecorder.available && data.activity ? (
-            // the 3D template is a flyover: render it as a video in the replay screen
+          {template === '3d' && replayVideoAvailable && data.activity ? (
+            // the 3D template is a flyover: render it as a video (in the background) and watch it on the replay screen
             <Button
               label={t('replay.shareVideo')}
               arrow
               style={{ flex: 1 }}
-              onPress={() => router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, export: '1', look } })}
+              onPress={() => {
+                startReplayVideo(data.activity!.id, look);
+                router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, video: '1', look } });
+              }}
             />
           ) : (
             <Button label={waitingMap ? t('shareScreen.loadingMap') : t('common.share')} arrow style={{ flex: 1 }} loading={busy === 'share' || waitingPhoto} disabled={waitingMap || waitingPhoto} onPress={share} />

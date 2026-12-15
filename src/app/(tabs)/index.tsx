@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/app/Avatar';
 import { Bars } from '@/components/charts/Bars';
 import { ActivityRow } from '@/components/activity/ActivityRow';
+import { ReplayVideoCard } from '@/components/activity/ReplayVideoCard';
 import { QuestList } from '@/components/journey/QuestList';
 import { StreakPill } from '@/components/journey/StreakPill';
 import { WeekStrip } from '@/components/journey/WeekStrip';
@@ -214,6 +215,8 @@ export default function JourneyScreen() {
           <Icon name="download" size={20} color={c.label} />
         </PressableScale>
       </View>
+
+      <ReplayVideoCard />
 
       <SeasonCard />
 
