@@ -12,13 +12,14 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Appearance, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SplashIntro } from '@/components/app/SplashIntro';
 import { ToastHost } from '@/components/app/ToastHost';
 import { ensureQuests, reconcileStreak } from '@/domain/engine';
+import { dayKey } from '@/domain/format';
 import { applyLanguage } from '@/i18n/content';
 import { resolveLang, t } from '@/i18n';
 import { rescheduleReminders } from '@/services/notifications';
@@ -35,7 +36,7 @@ import { toast } from '@/store/ui';
 import { dark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-// On first launch SplashIntro takes over with an identical frame, so the native splash just cuts away.
+// On the first open of the day SplashIntro takes over with an identical frame, so the native splash just cuts away.
 SplashScreen.setOptions({ fade: false, duration: 0 });
 
 export const unstable_settings = { anchor: '(tabs)' };
@@ -111,25 +112,40 @@ export default function RootLayout() {
   // language: set before anything below renders; the tree remounts when it changes
   const lang = resolveLang(useProfile((s) => s.language));
   applyLanguage(lang);
-  // the animated opening only on the first launch; later launches cut from the
-  // native splash straight into the app. Decided once the profile is read.
-  const introSeen = useProfile((s) => s.introSeen);
-  const [introEnded, setIntroEnded] = useState(false);
-  const intro = hydrated && !introSeen && !introEnded;
-  const endIntro = useCallback(() => {
-    setIntroEnded(true);
-    useProfile.getState().set({ introSeen: true });
+  // the animated opening plays on the first open of each day. The install day is
+  // left out (onboarding is the welcome), so it starts from the next day on.
+  const [intro, setIntro] = useState(false);
+  const endIntro = useCallback(() => setIntro(false), []);
+  const maybeIntro = useCallback(() => {
+    const p = useProfile.getState();
+    const today = dayKey();
+    if (p.introDay === today) return false;
+    p.set({ introDay: today });
+    if (!p.onboarded) return false;
+    setIntro(true);
+    return true;
   }, []);
 
+  // decided once, on cold start, as soon as the profile is read
+  const decided = useRef(false);
   useEffect(() => {
-    if (!hydrated) return;
-    // no SplashIntro to take over: fade the native splash instead of cutting
-    if (useProfile.getState().introSeen) SplashScreen.setOptions({ fade: true, duration: 300 });
+    if (!hydrated || decided.current) return;
+    decided.current = true;
+    // SplashIntro hides the native splash itself once it is on screen (no frame of the app in between);
+    // with no intro to take over, fade the native splash instead of cutting
+    if (maybeIntro()) return;
+    SplashScreen.setOptions({ fade: true, duration: 300 });
     SplashScreen.hideAsync().catch(() => {});
-    if (!onboarded) return;
+  }, [hydrated, maybeIntro]);
+
+  useEffect(() => {
+    if (!hydrated || !onboarded) return;
     onAppOpen();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') onAppOpen();
+      if (s !== 'active') return;
+      // the app may sit in memory for days: back to the foreground on a new day counts as the first open
+      maybeIntro();
+      onAppOpen();
     });
     // keep widgets fresh whenever progress changes
     const unsubs = [
@@ -142,7 +158,7 @@ export default function RootLayout() {
       sub.remove();
       unsubs.forEach((u) => u());
     };
-  }, [hydrated, onboarded]);
+  }, [hydrated, onboarded, maybeIntro]);
 
   // texts outside the React tree follow the language too
   useEffect(() => {

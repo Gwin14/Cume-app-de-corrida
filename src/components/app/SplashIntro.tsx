@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -53,6 +54,8 @@ export function SplashIntro({ onDone }: { onDone: () => void }) {
   }, [onDone, reduce, veil]);
 
   useEffect(() => {
+    // mounted on the native splash's exact frame: now it can cut away (no-op when resuming from background)
+    SplashScreen.hideAsync().catch(() => {});
     markOut.set(withTiming(1, { duration: reduce ? 1 : 520, easing: easeInOut }));
     photoIn.set(withTiming(1, { duration: reduce ? 1 : 1900, easing: easeOut }));
     const t = setTimeout(finish, reduce ? 1200 : HOLD);

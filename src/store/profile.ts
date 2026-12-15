@@ -38,8 +38,9 @@ export interface Profile {
   weightKg: number;
   /** max heart rate for zones; unset = highest seen in activities */
   maxHr?: number;
-  /** the animated opening plays only on the very first launch */
-  introSeen: boolean;
+  /** day (dayKey) the animated opening last played — it plays on the first open of each day,
+   *  except the install day, where onboarding already carries the welcome */
+  introDay?: string;
   createdAt: number;
 }
 
@@ -63,7 +64,6 @@ const defaults: Profile = {
   health: { enabled: false, writeBack: true },
   simulateGps: false,
   weightKg: 70,
-  introSeen: false,
   createdAt: Date.now(),
 };
 
