@@ -7,6 +7,8 @@ import { kvStorage } from './storage';
 
 export interface Expedition extends CloudGroup {
   joinedAt: number;
+  /** created on this device (the free plan allows one at a time) */
+  mine?: boolean;
   /** last members snapshot from CloudKit (shown offline) */
   members: CloudMember[];
   syncedAt?: number;

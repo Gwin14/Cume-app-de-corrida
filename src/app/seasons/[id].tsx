@@ -4,12 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LandmarkScene } from '@/components/three/LandmarkScene';
 import { Annotation, Button, Card, DotGrid, Icon, Kicker, PressableScale, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
+import { seasonLocked } from '@/domain/access';
 import { distLabel, longDate, meters, pct, shortDate } from '@/domain/format';
 import { seasonBadge, seasonBlurb, seasonInstanceById, seasonProgress, seasonTitle, timeLeft } from '@/domain/seasons';
 import { t } from '@/i18n';
+import { showPaywall } from '@/services/pro';
 import { shareSeason } from '@/services/share';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
+import { useHasPro } from '@/store/pro';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 import { useNow } from '@/hooks/useNow';
@@ -51,6 +54,7 @@ export default function SeasonDetail() {
   const items = useActivities((s) => s.items);
   const done = useGame((s) => s.seasons);
   const units = useProfile((s) => s.units);
+  const pro = useHasPro();
   const inst = seasonInstanceById(id);
 
   if (!inst) {
@@ -64,6 +68,7 @@ export default function SeasonDetail() {
   const p = seasonProgress(inst, items);
   const finished = !!done?.[inst.key];
   const active = inst.status === 'active';
+  const locked = !finished && seasonLocked(inst.season, pro);
   const frac = finished ? 1 : active ? p.frac : 0;
   const sceneH = Math.min(460, width * 1.05);
   const medals = Object.entries(done ?? {}).filter(([k]) => k.startsWith(`${inst.season.id}-`));
@@ -83,7 +88,7 @@ export default function SeasonDetail() {
             <Kicker>{`${t('home.season')} · ${shortDate(inst.start)} – ${shortDate(inst.end)}`}</Kicker>
             <Txt variant="hero">{seasonTitle(inst.season.id)}</Txt>
             <Txt variant="body" tone="secondary">
-              {seasonBlurb(inst.season.id)}
+              {seasonBlurb(inst.season, units)}
             </Txt>
           </View>
 
@@ -118,6 +123,11 @@ export default function SeasonDetail() {
                   ? t('seasons.progressLine', { km: distLabel(p.km * 1000, units, 1), goal: distLabel(inst.season.goalKm * 1000, units, 0), left: distLabel(p.remainingKm * 1000, units, 1) })
                   : t('seasons.goalLine', { goal: distLabel(inst.season.goalKm * 1000, units, 0), h: meters(l.total, units) })}
             </Txt>
+            {locked && active ? (
+              <Txt variant="footnote" tone="accent">
+                {t('pro.seasonKm')}
+              </Txt>
+            ) : null}
           </Card>
 
           <Card style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
@@ -139,7 +149,7 @@ export default function SeasonDetail() {
             <SectionHeader title={t('landmark.checkpoints')} />
             <Card padded={false} style={{ paddingVertical: space.s }}>
               {l.checkpoints.map((cp, i) => {
-                const reached = active && p.reached.includes(i);
+                const reached = active && !locked && p.reached.includes(i);
                 return (
                   <PressableScale
                     key={`${cp.name}${i}`}
@@ -190,7 +200,9 @@ export default function SeasonDetail() {
       </ScrollView>
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.groupedBackground }}>
-        {active && !finished ? (
+        {locked && inst.status !== 'ended' ? (
+          <Button label={t('pro.seasonCta')} icon="lock" haptic="medium" onPress={() => showPaywall('season')} />
+        ) : active && !finished ? (
           <Button label={t('home.start')} arrow haptic="medium" onPress={() => router.push('/run/setup')} />
         ) : (
           <Button label={t('common.share')} icon="share" variant="secondary" onPress={() => shareSeason(inst.season.id)} />

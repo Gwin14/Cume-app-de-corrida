@@ -7,6 +7,7 @@
 import * as Notifications from 'expo-notifications';
 
 import { getLandmark } from '@/data/landmarks';
+import { seasonLocked } from '@/domain/access';
 import { addDays, dayKey, distLabel, fromDayKey, meters, pct as fmtPct } from '@/domain/format';
 import { todayActivities } from '@/domain/gamification';
 import { nextCheckpointIndex } from '@/domain/journey';
@@ -18,6 +19,7 @@ import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 
 const TAG = 'cume-reminder';
+const TRIAL_ID = 'cume-trial-end';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -56,7 +58,7 @@ function lines(dayOffset: number): { title: string; body: string }[] {
   // A season running out is the strongest nudge: put it first, twice, so it wins the draw more often.
   const when = Date.now() + dayOffset * 86400000;
   for (const inst of activeInstances(when)) {
-    if (g.seasons[inst.key]) continue;
+    if (g.seasons[inst.key] || seasonLocked(inst.season)) continue;
     const sp = seasonProgress(inst, useActivities.getState().items);
     if (sp.done) continue;
     const msg = {
@@ -139,5 +141,24 @@ export async function rescheduleReminders() {
     }
   } catch (e) {
     if (__DEV__) console.warn('[cume] reminders unavailable', e);
+  }
+}
+
+/** One heads-up two days before the free trial turns into a charge (null cancels it). */
+export async function scheduleTrialReminder(endsAt: number | null) {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(TRIAL_ID).catch(() => {});
+    if (!endsAt) return;
+    const at = endsAt - 2 * 86400000;
+    if (at <= Date.now() + 60_000) return;
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: TRIAL_ID,
+      content: { title: t('notif.trialEnds'), body: t('notif.trialEndsBody'), data: { url: 'cume://settings' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at) },
+    });
+  } catch (e) {
+    if (__DEV__) console.warn('[cume] trial reminder unavailable', e);
   }
 }

@@ -1,0 +1,16 @@
+Cume needs no account or sign-in. Everything works right after onboarding.
+
+HOW TO TEST WITHOUT MOVING
+In Cume, open Settings > Advanced and turn on Simulated GPS. Then start an activity from the Start button: the route, distance and climb advance on their own.
+
+CUME PRO (subscriptions and one-time purchase)
+The paywall opens at the end of onboarding, from Profile > Cume Pro, from Settings, or by tapping any summit with a lock (for example Everest). Restore, Terms of Use and Privacy Policy are at the bottom of that screen. Products: cume_pro_yearly (7-day free trial), cume_pro_monthly, cume_pro_lifetime.
+
+BACKGROUND LOCATION
+Used only while the user is recording an activity they started, so the route keeps being recorded with the screen locked.
+
+APPLE HEALTH
+With permission, Cume reads runs, walks, hikes, heart rate and running metrics, and can save finished activities. Health data stays on the device and is not used for advertising.
+
+GROUP EXPEDITIONS
+Synced with iCloud (CloudKit). Only the name, photo and altitude the user chooses to share are sent. They require an iCloud account on the device.

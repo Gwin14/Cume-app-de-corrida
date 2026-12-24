@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeOutUp, SlideInUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { Icon, PressableScale, Txt } from '@/components/ui';
 import { useUI } from '@/store/ui';
@@ -22,7 +23,7 @@ export function ToastHost() {
   }, [t, hide]);
 
   if (!t) return null;
-  return (
+  const banner = (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 6, alignItems: 'center' }]}>
       <Animated.View key={t.id} entering={SlideInUp.duration(300).easing(easeOut)} exiting={FadeOutUp.duration(180)}>
         <PressableScale
@@ -71,4 +72,8 @@ export function ToastHost() {
       </Animated.View>
     </View>
   );
+  // native modals (replay, share, new expedition) are drawn over the root view: on iOS the
+  // banner needs its own layer, otherwise it plays out underneath, unseen
+  if (process.env.EXPO_OS !== 'ios') return banner;
+  return <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>{banner}</FullWindowOverlay>;
 }

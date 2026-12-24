@@ -5,12 +5,14 @@ import { RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { MemberAvatar } from '@/components/expeditions/MemberAvatar';
 import { Button, Card, Group, Icon, Kicker, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
+import { canCreateExpedition } from '@/domain/access';
 import { groupStatus, groupTotal, myContribution } from '@/domain/expeditions';
 import { longDate, pct } from '@/domain/format';
 import { countdownLabel } from '@/domain/seasons';
 import { t } from '@/i18n';
 import { expeditionsSupported, normalizeCode } from '@/services/cloudGroups';
 import { errorMessage, joinExpedition, syncAllExpeditions } from '@/services/expeditions';
+import { showPaywall } from '@/services/pro';
 import { useActivities } from '@/store/activities';
 import { useExpeditions } from '@/store/expeditions';
 import { toast } from '@/store/ui';
@@ -77,7 +79,7 @@ export default function ExpeditionsScreen() {
         {t('expeditions.intro')}
       </Txt>
 
-      <Button label={t('expeditions.create')} icon="plus" haptic="medium" onPress={() => router.push('/expeditions/new')} />
+      <Button label={t('expeditions.create')} icon="plus" haptic="medium" onPress={() => (canCreateExpedition() ? router.push('/expeditions/new') : showPaywall('expedition'))} />
 
       <Group header={t('expeditions.joinHeader')} footer={t('expeditions.joinFooter')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingVertical: space.m }}>

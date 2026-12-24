@@ -127,7 +127,8 @@ export function Annotation({
   return (
     <Txt
       variant="script"
-      style={[{ color: color ?? c.accent, fontSize: size, lineHeight: size * 1.05, transform: [{ rotate: `${rotate}deg` }] }, style]}>
+      // the last glyph of the script face overhangs its advance width: iOS clips it without room
+      style={[{ color: color ?? c.accent, fontSize: size, lineHeight: size * 1.05, paddingHorizontal: size * 0.2, transform: [{ rotate: `${rotate}deg` }] }, style]}>
       {children}
     </Txt>
   );

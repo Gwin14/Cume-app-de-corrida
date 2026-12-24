@@ -26,7 +26,7 @@
           "de",
           "it"
         ],
-        "CFBundleDevelopmentRegion": "pt-BR"
+        "CFBundleDevelopmentRegion": "en"
       },
       "icon": "./assets/icons/Cume.icon",
       "entitlements": {
@@ -82,11 +82,7 @@
         {
           "backgroundColor": "#050505",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 180,
-          "dark": {
-            "backgroundColor": "#050505",
-            "image": "./assets/images/splash-icon.png"
-          }
+          "imageWidth": 180
         }
       ],
       [

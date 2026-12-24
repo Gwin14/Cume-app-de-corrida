@@ -25,12 +25,14 @@ import { resolveLang, t } from '@/i18n';
 import { rescheduleReminders } from '@/services/notifications';
 import { expeditionsSupported } from '@/services/cloudGroups';
 import { syncAllExpeditions } from '@/services/expeditions';
+import { configurePro } from '@/services/pro';
 import { autoSync } from '@/services/sync';
 import { syncWidgets } from '@/services/widgets';
 import { useActivities } from '@/store/activities';
 import { useExpeditions } from '@/store/expeditions';
 import { useGame } from '@/store/game';
 import { useJourney } from '@/store/journey';
+import { usePro } from '@/store/pro';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { dark } from '@/theme';
@@ -47,7 +49,8 @@ function useHydrated() {
   const c = useJourney((s) => s.hydrated);
   const d = useGame((s) => s.hydrated);
   const e = useExpeditions((s) => s.hydrated);
-  return a && b && c && d && e;
+  const f = usePro((s) => s.hydrated);
+  return a && b && c && d && e && f;
 }
 
 async function onAppOpen() {
@@ -160,6 +163,11 @@ export default function RootLayout() {
     };
   }, [hydrated, onboarded, maybeIntro]);
 
+  // purchases need the saved entitlement and the activities (a new subscriber catches up on the season)
+  useEffect(() => {
+    if (hydrated) configurePro();
+  }, [hydrated]);
+
   // texts outside the React tree follow the language too
   useEffect(() => {
     if (!hydrated || !onboarded) return;
@@ -216,6 +224,7 @@ export default function RootLayout() {
             <Stack.Screen name="expeditions/index" options={{ title: t('titles.expeditions'), headerLargeTitle: true }} />
             <Stack.Screen name="expeditions/new" options={{ presentation: 'modal', headerShown: false }} />
             <Stack.Screen name="expeditions/[code]" options={{ title: '' }} />
+            <Stack.Screen name="paywall" options={{ presentation: 'fullScreenModal', headerShown: false }} />
             <Stack.Screen name="language" options={{ title: t('titles.language') }} />
           </Stack.Protected>
           <Stack.Protected guard={!onboarded}>

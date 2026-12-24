@@ -40,7 +40,7 @@ export function LandmarkTile({
       onPress={onPress}
       haptic="selection"
       scaleTo={0.97}
-      accessibilityLabel={`${landmark.name}, ${meters(landmark.total, units)}`}
+      accessibilityLabel={`${landmark.name}, ${meters(landmark.total, units)}${locked ? ', Cume Pro' : ''}`}
       accessibilityState={{ selected }}
       style={{ width, height, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.card }}
     >

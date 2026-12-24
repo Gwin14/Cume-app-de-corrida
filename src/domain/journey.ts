@@ -29,10 +29,6 @@ export function kmForUnits(units: number, l: Landmark, scale: Scale) {
   return isVertical(l) ? units / SCALE_M_PER_KM[scale] : units / 1000;
 }
 
-export function unitsForKm(km: number, l: Landmark, scale: Scale) {
-  return isVertical(l) ? km * SCALE_M_PER_KM[scale] : km * 1000;
-}
-
 export function nextCheckpointIndex(l: Landmark, progress: number): number {
   const i = l.checkpoints.findIndex((c) => c.at > progress + 1e-6);
   return i === -1 ? l.checkpoints.length - 1 : i;

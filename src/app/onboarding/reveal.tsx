@@ -13,6 +13,7 @@ import { startJourney } from '@/domain/engine';
 import { distLabel, meters } from '@/domain/format';
 import { journeyKm } from '@/domain/journey';
 import { t } from '@/i18n';
+import { afterPaywall, showPaywall } from '@/services/pro';
 import { syncHealth } from '@/services/sync';
 import { useOnboarding } from '@/store/onboarding';
 import { useProfile } from '@/store/profile';
@@ -47,17 +48,19 @@ export default function Reveal() {
     const { importHealth, importDemo } = useOnboarding.getState();
     useProfile.getState().set({ onboarded: true, createdAt: now() });
     router.replace('/');
+    // the first summit is already theirs; Pro is introduced once, and closing it is one tap
+    setTimeout(() => showPaywall('onboarding'), 700);
     if (importHealth || importDemo) {
       setTimeout(async () => {
         const r = await syncHealth(importDemo ? { demo: true } : {});
         if (r.imported) {
           const climbed = r.rewards.find((x) => x.kind === 'progress');
-          toast({
+          afterPaywall(() => toast({
             icon: 'mountain',
             title: t('onboardingReveal.imported', { count: r.imported }),
             message: climbed && climbed.kind === 'progress' ? t('onboardingReveal.head', { m: meters(climbed.to, units) }) : t('onboardingReveal.tap'),
             href: `/run/summary/${r.ids[r.ids.length - 1]}?batch=1`,
-          });
+          }));
         }
       }, 900);
     }

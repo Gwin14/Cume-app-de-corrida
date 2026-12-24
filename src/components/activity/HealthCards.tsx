@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { ProLock } from '@/components/pro/ProLock';
 import { Card, Icon, SectionHeader, Txt } from '@/components/ui';
 import { duration, num, pace, paceUnit, shortDate, type Units } from '@/domain/format';
 import { bestEfforts } from '@/domain/timeline';
@@ -9,6 +10,7 @@ import type { Activity, HeartRateData, RunningDynamics } from '@/domain/types';
 import { t, tDyn } from '@/i18n';
 import { healthName } from '@/services/health';
 import { fetchFitnessTrends, ZONES, zoneSeconds, type FitnessTrends } from '@/services/healthMetrics';
+import { useHasPro } from '@/store/pro';
 import { radius, space, useColors } from '@/theme';
 
 /** Zone colors: grey → lime, the brand's single accent at the top. */
@@ -46,6 +48,7 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
   const c = useColors();
   const zones = useMemo(() => zoneSeconds(hr, maxHr), [hr, maxHr]);
   const total = zones.reduce((s, x) => s + x, 0) || 1;
+  const pro = useHasPro();
   return (
     <View style={{ gap: space.m }}>
       <SectionHeader title={t('healthCards.hr')} />
@@ -73,6 +76,7 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
           ))}
         </View>
         <HrChart hr={hr} width={width} maxHr={maxHr} />
+        {pro ? (
         <View style={{ gap: space.s }}>
           {ZONES.map((z, i) => {
             const pct = zones[i] / total;
@@ -94,6 +98,9 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
             );
           })}
         </View>
+        ) : (
+          <ProLock text={t('pro.zonesLock')} from="analysis" />
+        )}
         <Txt variant="caption" tone="tertiary">
           {t('healthCards.zonesNote', { n: maxHr })}{hr.source ? ` · ${hr.source}` : ''}
         </Txt>
@@ -103,6 +110,7 @@ export function HeartRateCard({ hr, width, maxHr }: { hr: HeartRateData; width: 
 }
 
 export function DynamicsCard({ d }: { d: RunningDynamics }) {
+  const pro = useHasPro();
   const cells = [
     d.powerW ? [t('healthCards.power'), num(d.powerW), 'W'] : null,
     d.strideM ? [t('healthCards.stride'), num(d.strideM, 2, false), 'm'] : null,
@@ -110,6 +118,13 @@ export function DynamicsCard({ d }: { d: RunningDynamics }) {
     d.groundContactMs ? [t('healthCards.gct'), num(d.groundContactMs), 'ms'] : null,
   ].filter((x): x is string[] => !!x);
   if (!cells.length) return null;
+  if (!pro)
+    return (
+      <View style={{ gap: space.m }}>
+        <SectionHeader title={t('healthCards.dynamics')} />
+        <ProLock text={t('pro.dynamicsLock')} from="analysis" />
+      </View>
+    );
   return (
     <View style={{ gap: space.m }}>
       <SectionHeader title={t('healthCards.dynamics')} />
@@ -166,6 +181,7 @@ export function BestEffortsCard({ a, units }: { a: Activity; units: Units }) {
 /** VO2 max, resting heart rate and recovery from Apple Health (watch users). */
 export function FitnessCard() {
   const c = useColors();
+  const pro = useHasPro();
   const [ft, setFt] = useState<FitnessTrends | null>(null);
   useEffect(() => {
     let alive = true;
@@ -177,6 +193,13 @@ export function FitnessCard() {
     };
   }, []);
   if (!ft) return null;
+  if (!pro)
+    return (
+      <View style={{ gap: space.m }}>
+        <SectionHeader title={t('healthCards.fitness')} />
+        <ProLock text={t('pro.fitnessLock')} from="analysis" />
+      </View>
+    );
   const vo2Delta = ft.vo2max && ft.vo2max.series.length > 1 ? ft.vo2max.value - ft.vo2max.series[0][1] : 0;
   const cells = [
     ft.vo2max ? { id: 'vo2', k: t('healthCards.vo2'), v: num(ft.vo2max.value, 1, false), u: 'ml/kg·min', note: vo2Delta ? t('healthCards.vo2Delta', { d: `${vo2Delta > 0 ? '+' : ''}${num(vo2Delta, 1, false)}` }) : shortDate(ft.vo2max.at) } : null,

@@ -82,9 +82,7 @@ export function Shell({
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(380)} style={{ gap: space.m }}>
-          <Kicker>
-            Passo {step} de {ONBOARDING_STEPS}
-          </Kicker>
+          <Kicker>{t('onboarding.stepOf', { step, total: ONBOARDING_STEPS })}</Kicker>
           <AccentTitle text={title} variant="largeTitle" />
           {subtitle ? (
             <Txt variant="body" tone="secondary">

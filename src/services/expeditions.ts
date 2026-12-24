@@ -59,7 +59,7 @@ export async function createExpedition(input: { name: string; landmarkId: string
     const code = newGroupCode();
     try {
       await cloud.createGroup({ ...base, code });
-      const e: Expedition = { ...base, code, ownerId: await cloud.userId().catch(() => undefined), joinedAt: Date.now(), members: [] };
+      const e: Expedition = { ...base, code, ownerId: await cloud.userId().catch(() => undefined), joinedAt: Date.now(), mine: true, members: [] };
       useExpeditions.getState().upsert(e);
       await syncExpedition(code);
       return code;
@@ -81,7 +81,7 @@ export async function joinExpedition(code: string) {
   }
   if (!g || !getLandmark(g.landmarkId)) throw new ExpeditionError('notFound');
   const prev = useExpeditions.getState().items[code];
-  useExpeditions.getState().upsert({ ...g, joinedAt: prev?.joinedAt ?? Date.now(), members: prev?.members ?? [] });
+  useExpeditions.getState().upsert({ ...g, joinedAt: prev?.joinedAt ?? Date.now(), mine: prev?.mine, members: prev?.members ?? [] });
   await syncExpedition(code);
   return code;
 }

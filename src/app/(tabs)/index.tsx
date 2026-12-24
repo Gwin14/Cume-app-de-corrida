@@ -31,13 +31,13 @@ import { getLandmark } from '@/data/landmarks';
 import { PHOTOS } from '@/data/photos';
 import { SeasonCard } from '@/components/seasons/SeasonCard';
 import { ExpeditionStrip } from '@/components/expeditions/ExpeditionStrip';
-import { addDays, dayKey, daysUntil, distanceValue, distLabel, distUnit, fromDayKey, meters, num, partOfDayGreeting, pct, weekdayShort } from '@/domain/format';
+import { addDays, dayKey, daysUntil, distanceValue, distUnit, fromDayKey, meters, num, partOfDayGreeting, pct, weekdayShort } from '@/domain/format';
 import { isVertical , etaLabel, kmForUnits, nextCheckpointIndex } from '@/domain/journey';
 import { t } from '@/i18n';
 import { todayActivities } from '@/domain/gamification';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
-import { useCurrentJourney, useJourney } from '@/store/journey';
+import { useCurrentJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 
@@ -58,7 +58,6 @@ export default function JourneyScreen() {
   const items = useActivities((s) => s.items);
   const quests = useGame((s) => s.quests);
   const oxygenDays = useGame((s) => s.oxygenUsedDays);
-  const carryKm = useJourney((s) => s.carryKm);
   const jp = useCurrentJourney();
   const l = getLandmark(jp?.id);
   const active = l && jp && !jp.completedAt;
@@ -194,9 +193,7 @@ export default function JourneyScreen() {
             <Kicker>{l && jp?.completedAt ? t('home.conquered', { name: l.name }) : t('home.newExpedition')}</Kicker>
             <AccentTitle text={t('home.pickNext')} variant="largeTitle" />
             <Txt variant="callout" tone="secondary">
-              {carryKm > 0
-                ? t('home.carry', { dist: distLabel(carryKm * 1000, units, 1) })
-                : t('home.pickHint')}
+              {t('home.pickHint')}
             </Txt>
             <Button label={t('home.explore')} variant="light" arrow onPress={() => router.push('/summits')} />
           </View>

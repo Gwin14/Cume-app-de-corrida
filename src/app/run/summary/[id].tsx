@@ -19,8 +19,8 @@ import { t } from '@/i18n';
 import type { QuestItem } from '@/store/game';
 import { isVertical, kmForUnits } from '@/domain/journey';
 import { useActivities } from '@/store/activities';
-import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
+import { askForReview } from '@/services/pro';
 import { easeOut, easePop, radius, space, useColors } from '@/theme';
 import { displayTitle } from '@/services/health';
 
@@ -146,7 +146,6 @@ function ProgressStep({ step, height }: { step: Extract<Step, { kind: 'progress'
 function SummitStep({ id, height }: { id: string; height: number }) {
   const c = useColors();
   const units = useProfile((s) => s.units);
-  const carryKm = useJourney((s) => s.carryKm);
   const l = getLandmark(id)!;
   useEffect(() => {
     const t = setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success), 700);
@@ -172,7 +171,6 @@ function SummitStep({ id, height }: { id: string; height: number }) {
           <Annotation rotate={-4}>{t('summary.youMadeIt')}</Annotation>
           <Txt variant="body" style={{ color: W60 }} align="center">
             {t('summary.summitBody', { h: meters(l.total, units) })}
-            {carryKm > 0 ? t('summary.summitCarry', { dist: distLabel(carryKm * 1000, units, 1) }) : ''}
           </Txt>
         </Animated.View>
       </View>
@@ -422,6 +420,9 @@ export default function Summary() {
   const last = i === steps.length - 1;
 
   const done = () => {
+    // a summit, a season medal or a personal record: the right moment to ask for a rating
+    const won = steps.some((s) => s.kind === 'summit' || (s.kind === 'season' && s.done) || (s.kind === 'awards' && s.prs.length > 0));
+    if (won) setTimeout(askForReview, 1200);
     useRewards.setState({ rewards: [], activityIds: [] });
     if (router.canGoBack()) router.back();
     else router.replace('/');

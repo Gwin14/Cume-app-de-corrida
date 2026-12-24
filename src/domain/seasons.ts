@@ -7,6 +7,7 @@ import { getLandmark, LANDMARKS } from '@/data/landmarks';
 import { SEASON_BY_ID, SEASONS, type Season } from '@/data/seasons';
 import { t, tDyn } from '@/i18n';
 
+import { distLabel, type Units } from './format';
 import { isVertical } from './journey';
 import type { Activity, Landmark } from './types';
 
@@ -117,8 +118,8 @@ export function timeLeft(to: number, now = Date.now()) {
 export function seasonTitle(id: string) {
   return tDyn(`seasons.list.${id}.title`);
 }
-export function seasonBlurb(id: string) {
-  return tDyn(`seasons.list.${id}.blurb`);
+export function seasonBlurb(season: Season, units: Units) {
+  return tDyn(`seasons.list.${season.id}.blurb`, { d: distLabel(season.goalKm * 1000, units, 0) });
 }
 export function seasonBadge(id: string) {
   return tDyn(`seasons.list.${id}.badge`);

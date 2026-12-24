@@ -3,12 +3,15 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { LandmarkArt } from '@/components/three/LandmarkArt';
+import { ProTag } from '@/components/pro/ProLock';
 import { ArrowButton, Card, Icon, Kicker, ProgressBar, Txt } from '@/components/ui';
+import { seasonLocked } from '@/domain/access';
 import { meters } from '@/domain/format';
 import { activeInstances, countdownLabel, nextInstance, seasonProgress, seasonTitle } from '@/domain/seasons';
 import { t } from '@/i18n';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
+import { useHasPro } from '@/store/pro';
 import { useProfile } from '@/store/profile';
 import { radius, space, useColors } from '@/theme';
 import { useNow } from '@/hooks/useNow';
@@ -19,12 +22,14 @@ export function SeasonCard({ compact }: { compact?: boolean }) {
   const items = useActivities((s) => s.items);
   const done = useGame((s) => s.seasons);
   const units = useProfile((s) => s.units);
+  const pro = useHasPro();
   const now = useNow();
   const inst = activeInstances(now)[0] ?? nextInstance(now);
   const p = useMemo(() => (inst ? seasonProgress(inst, items) : null), [inst, items]);
   if (!inst || !p) return null;
   const active = inst.status === 'active';
   const finished = !!done?.[inst.key];
+  const locked = !finished && seasonLocked(inst.season, pro);
   // an upcoming season is only teased in the summits tab, close to its start
   if (!active && (!compact || inst.start - now > 21 * 86400000)) return null;
 
@@ -39,13 +44,16 @@ export function SeasonCard({ compact }: { compact?: boolean }) {
             <Icon name="hourglass" size={11} color={c.accent} />
             <Kicker>
               {active
-                ? `${t('home.season')} · ${t('home.seasonEnds', { left: countdownLabel(inst.end) })}`
+                ? t('seasons.endsIn', { left: countdownLabel(inst.end) })
                 : t('seasons.startsIn', { left: countdownLabel(inst.start) })}
             </Kicker>
           </View>
-          <Txt variant="headline" numberOfLines={1}>
-            {seasonTitle(inst.season.id)}
-          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+            <Txt variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {seasonTitle(inst.season.id)}
+            </Txt>
+            {locked ? <ProTag /> : null}
+          </View>
           <Txt variant="footnote" tone="secondary" numberOfLines={1}>
             {finished ? t('seasons.doneShort') : `${inst.landmark.name} · ${meters(inst.landmark.total, units)}`}
           </Txt>

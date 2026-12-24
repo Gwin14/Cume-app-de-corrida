@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 
 import { Avatar } from '@/components/app/Avatar';
 import { ScreenHeader } from '@/components/app/ScreenHeader';
+import { ProCard } from '@/components/pro/ProCard';
 import { ArcGauge, DotMatrix } from '@/components/charts/Data';
 import { Badge } from '@/components/game/Badge';
 import { LandmarkTile } from '@/components/landmark/LandmarkTile';
@@ -163,6 +164,8 @@ export default function ProfileScreen() {
             ))}
           </Card>
         </View>
+
+        <ProCard />
 
         <Group>
           <ListRow icon="postcard" title={t('profile.postcards')} value={`${Object.keys(postcards).length}`} chevron onPress={() => router.push('/postcards')} />

@@ -99,7 +99,8 @@ export default function ActivityDetail() {
       : []),
     ...(a.pauses?.length ? ([[t('stat.stopped'), duration(a.pauses.reduce((acc, p) => acc + (p.to - p.from), 0) / 1000)]] as [string, string][]) : []),
   ];
-  const cellW = (width - space.l * 2 - space.l * 2 - space.m * 2) / 3;
+  // two columns: with three, longer labels ("RITMO MÉDIO /KM") are cut. Minus the card's padding and border
+  const cellW = Math.floor((width - space.l * 2 - (space.l + 2) * 2 - space.m - 2) / 2);
 
   return (
     <>

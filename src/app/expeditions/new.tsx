@@ -6,11 +6,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LandmarkTile } from '@/components/landmark/LandmarkTile';
 import { Button, Chip, PressableScale, Txt } from '@/components/ui';
 import { CATALOG, getLandmark } from '@/data/landmarks';
+import { canCreateExpedition, summitIncluded } from '@/domain/access';
 import { distLabel, meters } from '@/domain/format';
 import { isVertical } from '@/domain/journey';
 import { nearFirst } from '@/domain/region';
 import { t } from '@/i18n';
 import { errorMessage, createExpedition } from '@/services/expeditions';
+import { showPaywall } from '@/services/pro';
+import { useHasPro } from '@/store/pro';
 import { SCALE_M_PER_KM, scaleLabel, useProfile, type Scale } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
@@ -25,7 +28,8 @@ export default function NewExpedition() {
   const units = useProfile((s) => s.units);
   const myScale = useProfile((s) => s.scale);
   const [name, setName] = useState('');
-  const [lid, setLid] = useState(getLandmark(landmark)?.id ?? 'everest');
+  const pro = useHasPro();
+  const [lid, setLid] = useState(getLandmark(landmark)?.id ?? (pro ? 'everest' : 'kilimanjaro'));
   const [days, setDays] = useState(30);
   const [scale, setScale] = useState<Scale>(myScale);
   const [busy, setBusy] = useState(false);
@@ -36,6 +40,10 @@ export default function NewExpedition() {
   const groupKm = isVertical(l) ? l.total / perKm : l.total / 1000;
 
   const create = async () => {
+    if (!canCreateExpedition() || !summitIncluded(lid)) {
+      showPaywall('expedition');
+      return;
+    }
     setBusy(true);
     try {
       const code = await createExpedition({ name: name.trim() || t('expeditions.defaultName', { landmark: l.name }), landmarkId: lid, days, metersPerKm: perKm });
@@ -75,9 +83,21 @@ export default function NewExpedition() {
             {t('expeditions.summitLabel')}
           </Txt>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.l }} contentContainerStyle={{ paddingHorizontal: space.l, gap: space.m }}>
-            {list.map((x) => (
-              <LandmarkTile key={x.id} landmark={x} width={124} height={164} selected={x.id === lid} caption={meters(x.total, units)} onPress={() => setLid(x.id)} />
-            ))}
+            {list.map((x) => {
+              const open = summitIncluded(x.id, pro);
+              return (
+                <LandmarkTile
+                  key={x.id}
+                  landmark={x}
+                  width={124}
+                  height={164}
+                  selected={x.id === lid}
+                  locked={!open}
+                  caption={meters(x.total, units)}
+                  onPress={() => (open ? setLid(x.id) : showPaywall('summit', x.id))}
+                />
+              );
+            })}
           </ScrollView>
         </View>
 

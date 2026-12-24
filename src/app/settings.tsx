@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/app/Avatar';
+import { ProSettings } from '@/components/pro/ProSettings';
 import { Chip, Divider, Group, Icon, ListRow, SegmentedControl, Toggle, Txt } from '@/components/ui';
 import { altitude, distLabel, num, relativeDay } from '@/domain/format';
 import { regionDisplayName } from '@/i18n/regions';
@@ -114,6 +115,8 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardDismissMode="on-drag" style={{ backgroundColor: c.groupedBackground }} contentContainerStyle={{ padding: space.l, gap: space.xl, paddingBottom: 80 }}>
+      <ProSettings />
+
       <Group header={t('settings.profile')}>
         <ListRow icon="photo" title={t('settings.photo')} value={p.avatarUri ? t('common.change') : t('common.add')} right={<Avatar size={32} />} onPress={editAvatar} />
         <Divider inset={58} />

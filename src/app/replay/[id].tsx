@@ -13,10 +13,11 @@ import { ReplayMap, type MapLook } from '@/components/activity/Map3D';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Button, Icon, PressableScale, ProgressBar, Txt } from '@/components/ui';
 import { getLandmark } from '@/data/landmarks';
-import { dist, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
+import { altitude, dist, distUnit, duration, meters, pace, paceUnit } from '@/domain/format';
 import { t } from '@/i18n';
 import { buildTrack, metersAtTime } from '@/domain/replay';
-import { cancelReplayVideo, readyVideo, shareReplayVideo, replayVideoAvailable, startReplayVideo, videoHeadline, videoKey, watchReplayVideo } from '@/services/replayVideo';
+import { cancelReplayVideo, readyVideo, shareReplayVideo, replayVideoAvailable, videoHeadline, videoKey, watchReplayVideo } from '@/services/replayVideo';
+import { requestReplayVideo } from '@/services/pro';
 import { useActivities } from '@/store/activities';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
@@ -81,14 +82,13 @@ export default function Replay() {
   useEffect(() => (a ? watchReplayVideo(a.id) : undefined), [a]);
   // opened from the share sheet / home card with nothing made yet: start it
   useEffect(() => {
-    if (params.video === '1' && a && !job) startReplayVideo(a.id, look);
+    if (params.video === '1' && a && !job) requestReplayVideo(a.id, look);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
   }, []);
 
   const makeVideo = useCallback(() => {
     if (!a) return;
-    setWantVideo(true);
-    if (!readyUri) startReplayVideo(a.id, look);
+    if (readyUri || requestReplayVideo(a.id, look)) setWantVideo(true);
   }, [a, look, readyUri]);
 
   const replay = useCallback(() => {
@@ -208,7 +208,7 @@ export default function Replay() {
                 <LandmarkArt landmark={l} progress={jp ? Math.min(1, jp.progress / l.total) : 1} height={72} width={84} base="#2A2A2A" />
                 <View style={{ flex: 1 }}>
                   <Txt variant="caption" style={{ color: W60 }}>
-                    E NA SUA JORNADA
+                    {t('replay.inJourney')}
                   </Txt>
                   <Txt variant="title2" tone="white">
                     {t('activityScreen.creditOn', { m: meters(a.credit, units), name: l.name })}
@@ -271,9 +271,9 @@ export default function Replay() {
           <Animated.View entering={FadeIn.duration(300)} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {[
               [distUnit(units), dist(mNow, units, 2)],
-              ['tempo', duration(tNow)],
+              [t('replay.time'), duration(tNow)],
               [paceUnit(units), pace(tNow, mNow, units)],
-              ['altitude', altNow != null ? `${Math.round(altNow)} m` : '—'],
+              [t('replay.altitude'), altNow != null ? altitude(Math.round(altNow) || 0, units) : '—'],
             ].map(([k2, v]) => (
               <View key={k2} style={{ alignItems: 'center', gap: 2, flex: 1 }}>
                 <Txt variant="title2" tone="white" tabular numberOfLines={1} adjustsFontSizeToFit>
@@ -298,7 +298,7 @@ export default function Replay() {
               ? () =>
                   editTitle(() => {
                     // the title is part of the key: this renders a new video
-                    setTimeout(() => startReplayVideo(a.id, look), 0);
+                    setTimeout(() => requestReplayVideo(a.id, look), 0);
                   })
               : undefined
           }

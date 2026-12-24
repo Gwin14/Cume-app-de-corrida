@@ -57,9 +57,9 @@ export function distLabel(meters: number, units: Units, decimals?: number) {
 /** short distance for landmark copy: "820 m" / "2,7 km" */
 export function meters(m: number, units: Units = 'metric'): string {
   if (units === 'imperial') {
-    const ft = m / FT;
-    if (ft < 5280 * 2) return `${num(ft)} ft`;
-    return `${num(m / MI, 1)} mi`;
+    // same cut-off as metric, so every height reads in feet (Everest is 29,032 ft, not 5.5 mi)
+    if (m < 10000) return `${num(m / FT)} ft`;
+    return `${num(m / MI, m < 100000 ? 1 : 0)} mi`;
   }
   if (m < 10000) return `${num(m)} m`;
   return `${num(m / 1000, m < 100000 ? 1 : 0)} km`;

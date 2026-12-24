@@ -6,8 +6,8 @@ import { LandmarkTile } from '@/components/landmark/LandmarkTile';
 import { Shell } from '@/components/onboarding/Shell';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Chip, Photo, Stat, Txt } from '@/components/ui';
-import { CATALOG } from '@/data/landmarks';
 import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
+import { FREE_CATALOG } from '@/domain/access';
 import { distanceValue, distUnit, meters, num } from '@/domain/format';
 import { difficulty, etaLabel, isVertical, journeyKm, recommendFirst } from '@/domain/journey';
 import { nearFirst } from '@/domain/region';
@@ -21,18 +21,18 @@ export default function PickStep() {
   const scale = useProfile((s) => s.scale);
   const weeklyKm = useProfile((s) => s.weeklyKm);
   const units = useProfile((s) => s.units);
-  const rec = useMemo(() => recommendFirst(CATALOG, scale, weeklyKm), [scale, weeklyKm]);
+  const rec = useMemo(() => recommendFirst(FREE_CATALOG, scale, weeklyKm), [scale, weeklyKm]);
   const others = useMemo(
     () =>
       nearFirst(
-        CATALOG.filter((l) => l.id !== rec.id && isVertical(l))
+        FREE_CATALOG.filter((l) => l.id !== rec.id && isVertical(l))
           .sort((a, b) => Math.abs(journeyKm(a, scale) - weeklyKm) - Math.abs(journeyKm(b, scale) - weeklyKm))
           .slice(0, 10),
       ).slice(0, 7),
     [rec, scale, weeklyKm],
   );
   const [id, setId] = useState(rec.id);
-  const sel = CATALOG.find((l) => l.id === id) ?? rec;
+  const sel = FREE_CATALOG.find((l) => l.id === id) ?? rec;
   const km = journeyKm(sel, scale);
   const heroW = width - space.xl * 2;
 

@@ -17,15 +17,15 @@ export interface Season {
   window: { from: string; to: string };
   goalKm: number;
   icon: IconName;
-  /** reserved: seasons that will require the subscription */
+  /** part of Cume Pro (domain/access); the others are free for everyone */
   pro?: boolean;
 }
 
 export const SEASONS: Season[] = [
   { id: 'andes', landmarkId: 'ojosdelsalado', window: { from: '01-01', to: '01-31' }, goalKm: 60, icon: 'mountain' },
-  { id: 'alpes', landmarkId: 'eiger', window: { from: '04-01', to: '04-30' }, goalKm: 40, icon: 'flag' },
+  { id: 'alpes', landmarkId: 'eiger', window: { from: '04-01', to: '04-30' }, goalKm: 40, icon: 'flag', pro: true },
   { id: 'caucaso', landmarkId: 'elbrus', window: { from: '07-01', to: '07-31' }, goalKm: 50, icon: 'sun' },
-  { id: 'denali', landmarkId: 'denali', window: { from: '12-01', to: '12-31' }, goalKm: 50, icon: 'sparkles' },
+  { id: 'denali', landmarkId: 'denali', window: { from: '12-01', to: '12-31' }, goalKm: 50, icon: 'sparkles', pro: true },
 ];
 
 export const SEASON_BY_ID: Record<string, Season> = Object.fromEntries(SEASONS.map((s) => [s.id, s]));

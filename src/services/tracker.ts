@@ -255,7 +255,7 @@ class Tracker {
     if (this.pausedAt != null) this.pauses.push({ from: this.pausedAt, to: Date.now() - this.state.startedAt });
     this.pausedAt = null;
     this.set({ status: 'running' });
-    say('Retomando.');
+    say(t('voice.resumed'));
     Live.updateRun(this.liveProps());
   }
 
@@ -424,11 +424,13 @@ class Tracker {
   /** Entry point for both foreground watch and background task. */
   ingest(locs: Location.LocationObject[]) {
     for (const loc of locs) {
-      const { latitude, longitude, altitude, accuracy } = loc.coords;
+      const { latitude, longitude, altitude, accuracy, altitudeAccuracy } = loc.coords;
       const acc = accuracy ?? 99;
       this.set({ lastLocation: { lat: latitude, lng: longitude }, gps: acc <= 20 ? 'good' : acc <= 40 ? 'weak' : 'searching' });
       if (this.state.status !== 'running' || acc > 40) continue;
-      this.addPoint({ lat: latitude, lng: longitude, alt: altitude ?? undefined, t: Date.now() - this.state.startedAt });
+      // iOS marks a fix without altitude with a negative accuracy and sends 0 m: that would read as a huge climb
+      const alt = altitudeAccuracy != null && altitudeAccuracy < 0 ? undefined : (altitude ?? undefined);
+      this.addPoint({ lat: latitude, lng: longitude, alt, t: Date.now() - this.state.startedAt });
     }
   }
 
@@ -487,7 +489,8 @@ class Tracker {
     const cur = j.currentId ? j.journeys[j.currentId] : undefined;
     const l = cur && !cur.completedAt ? getLandmark(cur.id) : undefined;
     if (l) {
-      const credit = creditFor({ distanceM: s.distanceM, elevationGainM: s.elevGainM, type: s.type }, l, p.scale);
+      // stops at the top: the rest is not carried to another summit
+      const credit = Math.min(l.total - this.journeyBase, creditFor({ distanceM: s.distanceM, elevationGainM: s.elevGainM, type: s.type }, l, p.scale));
       this.set({ credit });
       while (this.nextCp >= 0 && this.nextCp < l.checkpoints.length && this.journeyBase + credit >= l.checkpoints[this.nextCp].at) {
         this.emit({ kind: 'checkpoint', landmarkId: l.id, index: this.nextCp });

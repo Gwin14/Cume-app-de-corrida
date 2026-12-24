@@ -8,6 +8,7 @@ import { SeasonCard } from '@/components/seasons/SeasonCard';
 import { Chip, PhotoCard, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
 import { CATALOG } from '@/data/landmarks';
 import { landmarkPhoto } from '@/data/photos';
+import { useSummitLock } from '@/domain/access';
 import { meters, pct } from '@/domain/format';
 import { etaLabel, journeyKm } from '@/domain/journey';
 import { homeRegion, isNear, nearFirst } from '@/domain/region';
@@ -39,6 +40,7 @@ export default function SummitsScreen() {
   const units = useProfile((s) => s.units);
   const tileW = (width - space.l * 2 - space.m) / 2;
   const region = homeRegion();
+  const isLocked = useSummitLock();
 
   const filters = useMemo(() => FILTERS.filter((x) => x.id !== 'near' || CATALOG.some((l) => isNear(l))), []);
   const list = useMemo(() => {
@@ -112,6 +114,7 @@ export default function SummitsScreen() {
                 height={tileW * 1.5}
                 progress={journeys[l.id] ? journeys[l.id].progress / l.total : 0}
                 selected={currentId === l.id && !journeys[l.id]?.completedAt}
+                locked={isLocked(l.id)}
                 caption={caption(l)}
                 onPress={() => router.push(`/landmark/${l.id}`)}
               />
@@ -140,6 +143,7 @@ export default function SummitsScreen() {
               progress={jp ? jp.progress / l.total : 0}
               done={isDone}
               selected={isCurrent}
+              locked={isLocked(l.id)}
               caption={caption(l)}
               onPress={() => router.push(`/landmark/${l.id}`)}
             />

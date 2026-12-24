@@ -206,7 +206,7 @@ export function questTitle(q: Pick<QuestItem, 'kind' | 'target'>, units: Units =
 export function evaluateQuests(
   items: QuestItem[],
   today: Activity[],
-  extra: { shares: number },
+  extra: { shares: number; scale: Scale },
 ): QuestItem[] {
   return items.map((q) => {
     let progress = 0;
@@ -215,7 +215,8 @@ export function evaluateQuests(
         progress = today.reduce((s, a) => s + a.distanceM, 0);
         break;
       case 'climb':
-        progress = today.reduce((s, a) => s + a.credit, 0);
+        // everything climbed today, even what went past the top of a summit
+        progress = lifetimeAltitude(today, extra.scale);
         break;
       case 'time':
         progress = today.reduce((s, a) => s + a.durationSec, 0);

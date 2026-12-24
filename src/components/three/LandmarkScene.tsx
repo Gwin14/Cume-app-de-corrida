@@ -266,12 +266,19 @@ export function LandmarkScene({
       mountModel(r, landmark, from ?? 0);
 
       let first = true;
+      // expo-gl queues frames without limit, and iOS freezes the app until the queue is drained
+      // whenever it loses focus (system alert, home gesture). So every few frames wait for the
+      // queue (getError blocks until it is empty) and, on a GPU that can't keep up, draw less.
+      let queued = 0;
+      let slow = false;
+      let restUntil = 0;
       const loop = (now: number) => {
         r.raf = requestAnimationFrame(loop);
         if (!r.active) {
           r.last = now;
           return;
         }
+        if (performance.now() < restUntil) return;
         const dt = r.last ? Math.min(0.05, (now - r.last) / 1000) : 1 / 60;
         r.last = now;
         r.t += dt;
@@ -332,6 +339,14 @@ export function LandmarkScene({
         if (!busy && r.frame % 2 === 1 && !first) return;
         renderer.render(scene, camera);
         gl.endFrameEXP();
+        if (++queued >= (slow ? 1 : 10)) {
+          queued = 0;
+          const from = performance.now();
+          gl.getError();
+          const wait = performance.now() - from;
+          slow = wait > 32;
+          if (slow) restUntil = performance.now() + Math.min(wait, 500);
+        }
         if (first) {
           first = false;
           cover.set(withTiming(0, { duration: 320 }));

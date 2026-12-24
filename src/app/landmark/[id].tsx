@@ -6,6 +6,7 @@ import { LandmarkScene } from '@/components/three/LandmarkScene';
 import { LandmarkArt } from '@/components/three/LandmarkArt';
 import { Annotation, ArrowButton, Button, Card, DotGrid, Icon, Kicker, Photo, PressableScale, ProgressBar, SectionHeader, Stat, Txt } from '@/components/ui';
 import { getLandmark, kindLabel } from '@/data/landmarks';
+import { summitIncluded, useSummitLock } from '@/domain/access';
 import { seasonForLandmark } from '@/domain/seasons';
 import { isNear } from '@/domain/region';
 import { expeditionsSupported } from '@/services/cloudGroups';
@@ -14,6 +15,7 @@ import { hasLandmarkPhoto, landmarkPhoto } from '@/data/photos';
 import { startJourney } from '@/domain/engine';
 import { distLabel, meters, pct, shortDate } from '@/domain/format';
 import { difficulty, etaLabel, isVertical, journeyKm, kmForUnits, nextCheckpointIndex } from '@/domain/journey';
+import { showPaywall } from '@/services/pro';
 import { shareChallenge } from '@/services/share';
 import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
@@ -33,6 +35,8 @@ export default function LandmarkDetail() {
   const currentId = useJourney((s) => s.currentId);
   const current = useJourney((s) => (s.currentId ? s.journeys[s.currentId] : undefined));
 
+  const isLocked = useSummitLock();
+
   if (!l) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.groupedBackground }}>
@@ -42,6 +46,7 @@ export default function LandmarkDetail() {
   }
 
   const season = seasonForLandmark(l.id);
+  const locked = !season && isLocked(l.id);
   const isCurrent = currentId === l.id && !jp?.completedAt;
   const done = !!jp?.completedAt;
   const progress = jp ? jp.progress : 0;
@@ -209,7 +214,7 @@ export default function LandmarkDetail() {
           </View>
 
           {expeditionsSupported() && !season ? (
-            <Card style={{ gap: space.m }} onPress={() => router.push({ pathname: '/expeditions/new', params: { landmark: l.id } })}>
+            <Card style={{ gap: space.m }} onPress={() => (summitIncluded(l.id) ? router.push({ pathname: '/expeditions/new', params: { landmark: l.id } }) : showPaywall('summit', l.id))}>
               <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
                 <View style={{ width: 48, height: 48, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="people" size={20} color={c.onAccent} />
@@ -226,7 +231,7 @@ export default function LandmarkDetail() {
           ) : null}
 
           {!season ? (
-          <Card style={{ gap: space.m }} onPress={() => shareChallenge(l, 30)}>
+          <Card style={{ gap: space.m }} onPress={() => (summitIncluded(l.id) ? shareChallenge(l, 30) : showPaywall('summit', l.id))}>
             <View style={{ flexDirection: 'row', gap: space.m, alignItems: 'center' }}>
               <View style={{ width: 48, height: 48, borderRadius: radius.tile, borderCurve: 'continuous', backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name="swords" size={20} color={c.onAccent} />
@@ -247,6 +252,8 @@ export default function LandmarkDetail() {
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: Math.max(insets.bottom, space.l), backgroundColor: c.groupedBackground }}>
         {season ? (
           <Button label={t('landmark.seeSeason')} arrow onPress={() => router.push(`/seasons/${season.id}`)} />
+        ) : locked ? (
+          <Button label={t('pro.unlock')} icon="lock" haptic="medium" onPress={() => showPaywall('summit', l.id)} />
         ) : isCurrent ? (
           <Button label={t('landmark.keepClimbing')} arrow onPress={() => router.push('/run/setup')} />
         ) : done ? (

@@ -18,8 +18,6 @@ export interface JourneyProgress {
 type JourneyStore = {
   currentId: string | null;
   journeys: Record<string, JourneyProgress>;
-  /** leftover distance (km) carried to the next journey after a summit */
-  carryKm: number;
   /** ids in the order they were conquered */
   conquered: string[];
   hydrated: boolean;
@@ -32,11 +30,10 @@ export const useJourney = create<JourneyStore>()(
     (set) => ({
       currentId: null,
       journeys: {},
-      carryKm: 0,
       conquered: [],
       hydrated: false,
       set: (patch) => set(patch),
-      reset: () => set({ currentId: null, journeys: {}, carryKm: 0, conquered: [] }),
+      reset: () => set({ currentId: null, journeys: {}, conquered: [] }),
     }),
     {
       name: 'cume.journey.v1',

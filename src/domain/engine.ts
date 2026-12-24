@@ -19,7 +19,8 @@ import {
   rankFor,
   todayActivities,
 } from './gamification';
-import { creditFor, kmForUnits, reachedIndices, unitsForKm } from './journey';
+import { creditFor, reachedIndices } from './journey';
+import { seasonLocked } from './access';
 import { activeInstances, seasonProgress } from './seasons';
 import type { Activity } from './types';
 
@@ -122,7 +123,6 @@ export function startJourney(id: string, opts: { deadline?: number; challenger?:
   const l = getLandmark(id);
   if (!l) return;
   const j = useJourney.getState();
-  const scale = useProfile.getState().scale;
   const existing = j.journeys[id];
   if (existing && !existing.completedAt && !opts.restart) {
     useJourney.getState().set({
@@ -131,16 +131,16 @@ export function startJourney(id: string, opts: { deadline?: number; challenger?:
     });
     return;
   }
-  const progress = Math.min(l.total * 0.98, unitsForKm(j.carryKm, l, scale));
+  // always from the ground: what was left over from the last summit is not carried here
   const fresh: JourneyProgress = {
     id,
     startedAt: Date.now(),
-    progress,
-    reached: reachedIndices(l, progress),
+    progress: 0,
+    reached: reachedIndices(l, 0),
     deadline: opts.deadline,
     challenger: opts.challenger,
   };
-  useJourney.getState().set({ currentId: id, carryKm: 0, journeys: { ...j.journeys, [id]: fresh } });
+  useJourney.getState().set({ currentId: id, journeys: { ...j.journeys, [id]: fresh } });
 }
 
 /* ------------------------------ Commit ------------------------------ */
@@ -212,12 +212,15 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
   for (const n of sorted) {
     const j = useJourney.getState();
     const cur = j.currentId ? j.journeys[j.currentId] : undefined;
-    const l = cur && !cur.completedAt ? getLandmark(cur.id) : undefined;
+    // Once a summit is conquered, the next one only counts what starts after it was picked:
+    // a workout synced late can't finish it. The first one still welcomes imported history.
+    const counts = !!cur && !cur.completedAt && (!j.conquered.length || n.startedAt >= cur.startedAt);
+    const l = counts ? getLandmark(cur.id) : undefined;
     let credit = 0;
     if (l && cur) {
-      credit = creditFor(n, l, profile.scale);
       const from = cur.progress;
-      const to = Math.min(l.total, from + credit);
+      const to = Math.min(l.total, from + creditFor(n, l, profile.scale));
+      credit = to - from; // what goes past the top is not credited
       const reachedNow = reachedIndices(l, to);
       const newly = reachedNow.filter((i) => !cur.reached.includes(i));
       const prog = rewards.find((r) => r.kind === 'progress' && r.landmarkId === l.id) as
@@ -234,15 +237,13 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
       }
       useGame.getState().set({ postcards });
       const updated: JourneyProgress = { ...cur, progress: to, reached: reachedNow };
-      let carryKm = j.carryKm;
       let conquered = j.conquered;
       if (to >= l.total) {
         updated.completedAt = Date.now();
-        carryKm = kmForUnits(from + credit - l.total, l, profile.scale);
         conquered = [...conquered.filter((x) => x !== l.id), l.id];
         rewards.push({ kind: 'summit', landmarkId: l.id });
       }
-      useJourney.getState().set({ journeys: { ...j.journeys, [l.id]: updated }, carryKm, conquered });
+      useJourney.getState().set({ journeys: { ...j.journeys, [l.id]: updated }, conquered });
     }
     const a: Activity = { ...n, id: n.id ?? uid(), credit, landmarkId: l?.id, gearIds: n.gearIds ?? autoGear(n) };
     created.push(a);
@@ -269,7 +270,7 @@ export function commitActivities(news: NewActivity[]): { rewards: Reward[]; ids:
   ensureQuests();
   const q = useGame.getState().quests;
   if (q) {
-    const evaluated = evaluateQuests(q.items, todayActivities(acts), { shares: 0 });
+    const evaluated = evaluateQuests(q.items, todayActivities(acts), { shares: 0, scale: profile.scale });
     for (const item of evaluated) {
       const was = q.items.find((x) => x.id === item.id);
       if (item.done && !was?.done) rewards.push({ kind: 'quest', quest: { kind: item.kind, target: item.target } });
@@ -318,6 +319,8 @@ export function checkSeasons(before: Activity[], after: Activity[]): Reward[] {
   const seasons = { ...(g.seasons ?? {}) };
   const postcards = { ...g.postcards };
   for (const inst of activeInstances()) {
+    // a Pro season still counts the km: the rewards land when (if) the person subscribes
+    if (seasonLocked(inst.season)) continue;
     const was = seasonProgress(inst, before);
     const now = seasonProgress(inst, after);
     for (const i of now.reached) {

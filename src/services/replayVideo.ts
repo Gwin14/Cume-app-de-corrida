@@ -21,6 +21,7 @@ import type { Activity } from '@/domain/types';
 import { t } from '@/i18n';
 import { APP_ICONS, currentAppIcon } from '@/services/appIcon';
 import { getActivity } from '@/store/activities';
+import { hasPro, usePro } from '@/store/pro';
 import { useProfile } from '@/store/profile';
 import { useReplayVideos } from '@/store/replayVideos';
 import { toast } from '@/store/ui';
@@ -317,6 +318,8 @@ export async function startReplayVideo(id: string, look: VideoLook = 'satellite'
       return;
     }
     useReplayVideos.getState().set(id, { status: 'ready', progress: 1, uri, key, look });
+    // the video on the house is spent only once it really exists
+    if (!hasPro() && !usePro.getState().freeVideoId) usePro.getState().set({ freeVideoId: id });
     if (!watching.has(id)) {
       toast({ icon: 'replay', title: t('replay.ready'), message: t('replay.readyMsg'), href: `/replay/${id}?video=1&look=${look}` });
     }

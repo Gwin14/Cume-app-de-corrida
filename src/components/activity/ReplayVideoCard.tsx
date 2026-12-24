@@ -5,7 +5,8 @@ import { Button, Card, DotGrid, Icon, PressableScale, ProgressBar, Txt } from '@
 import { relativeDay } from '@/domain/format';
 import { t } from '@/i18n';
 import { displayTitle } from '@/services/health';
-import { canMakeVideo, readyVideo, replayVideoAvailable, shareReplayVideo, startReplayVideo, videoKey } from '@/services/replayVideo';
+import { canMakeVideo, readyVideo, replayVideoAvailable, shareReplayVideo, videoKey } from '@/services/replayVideo';
+import { requestReplayVideo } from '@/services/pro';
 import { useActivities } from '@/store/activities';
 import { useProfile } from '@/store/profile';
 import { useReplayVideos } from '@/store/replayVideos';
@@ -103,7 +104,7 @@ export function ReplayVideoCard() {
           </View>
         ) : (
           // secondary on purpose: the lime button on home is "start activity"
-          <Button label={failed ? t('replay.retry') : t('replay.generate')} icon="replay" size="sm" variant="secondary" full={false} haptic="light" onPress={() => startReplayVideo(a.id, look)} />
+          <Button label={failed ? t('replay.retry') : t('replay.generate')} icon="replay" size="sm" variant="secondary" full={false} haptic="light" onPress={() => requestReplayVideo(a.id, look)} />
         )}
       </View>
     </Card>

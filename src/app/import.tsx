@@ -17,6 +17,7 @@ import { pickAndParseFiles } from '@/services/importers';
 import { syncHealth, type SyncResult } from '@/services/sync';
 import { useActivities } from '@/store/activities';
 import { useGame } from '@/store/game';
+import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
@@ -49,7 +50,12 @@ export default function ImportScreen() {
 
   // manual form
   const [type, setType] = useState<ActivityType>(p.activity === 'walk' ? 'walk' : 'run');
-  const [date, setDate] = useState(() => new Date(Date.now() - 3600000));
+  // an hour ago, but never before the current summit was picked: earlier activities don't count for it
+  const [date, setDate] = useState(() => {
+    const { currentId, journeys } = useJourney.getState();
+    const cur = currentId ? journeys[currentId] : undefined;
+    return new Date(Math.max(Date.now() - 3600000, cur && !cur.completedAt ? cur.startedAt : 0));
+  });
   const [km, setKm] = useState('');
   const [min, setMin] = useState('');
   const [elev, setElev] = useState('');

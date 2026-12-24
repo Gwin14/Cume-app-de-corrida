@@ -27,7 +27,8 @@ import { useJourney } from '@/store/journey';
 import { useProfile } from '@/store/profile';
 import { APP_ICONS, currentAppIcon } from '@/services/appIcon';
 import { applyNoir } from '@/services/noirFilter';
-import { replayVideoAvailable, startReplayVideo } from '@/services/replayVideo';
+import { requestReplayVideo } from '@/services/pro';
+import { replayVideoAvailable } from '@/services/replayVideo';
 import { toast } from '@/store/ui';
 import { radius, space, useColors } from '@/theme';
 
@@ -233,7 +234,7 @@ function ShareCard({
         </View>
         <View style={{ gap: w * 0.03 }}>
           <Txt variant="script" style={{ color: hi, fontSize: w * 0.06, lineHeight: w * 0.07, transform: [{ rotate: '-4deg' }], alignSelf: 'flex-start' }}>
-            {data.progress >= 1 ? 'topo conquistado!' : 'mais perto do topo'}
+            {data.progress >= 1 ? t('shareScreen.noteTop') : t('shareScreen.noteCloser')}
           </Txt>
           {stats}
         </View>
@@ -495,7 +496,7 @@ export default function ShareScreen() {
               arrow
               style={{ flex: 1 }}
               onPress={() => {
-                startReplayVideo(data.activity!.id, look);
+                if (!requestReplayVideo(data.activity!.id, look)) return;
                 router.push({ pathname: '/replay/[id]', params: { id: data.activity!.id, video: '1', look } });
               }}
             />
